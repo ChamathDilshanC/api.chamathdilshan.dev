@@ -46,7 +46,7 @@ Preview routes need header `X-Preview-Token` and are never cached.
 | `POST /api/admin/media/sign` `{folder?, spec?}` | Signature; send `allowed_formats` to Cloudinary when returned |
 | `POST /api/admin/media` `{..., spec?}` | Verify with Cloudinary and record; 422 `{message, errors}`; success may carry `warnings` |
 | `POST /api/admin/media/{id}/replace` `{replacementId}` | Repoint live content and drafts; deletes nothing |
-| `GET /api/admin/media/inventory` | Account listing with references |
+| `GET /api/admin/media/inventory` | Account listing (public and protected files) with references, site and recovery totals |
 | `POST /api/admin/media/cleanup/plan` | Dry run |
 | `POST /api/admin/media/cleanup/execute` | Guarded deletion; see `CLOUDINARY.md` |
 

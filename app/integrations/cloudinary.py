@@ -152,9 +152,12 @@ async def resource(public_id: str, resource_type: str) -> dict[str, Any]:
 
 
 async def list_resources(
-    resource_type: str, prefix: str, max_pages: int = 20
+    resource_type: str, prefix: str, max_pages: int = 20, *, delivery_type: str = "upload"
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Uploaded assets under `prefix`.
+    """Assets of one delivery type under `prefix`, with their tags and context.
+
+    Protected experience documents are stored as `authenticated`, which a listing
+    of `upload` assets never returns, so the inventory asks for each type.
 
     Returns:
         The assets, and True when the page limit cut the listing short.
@@ -162,10 +165,15 @@ async def list_resources(
     found: list[dict[str, Any]] = []
     cursor: str | None = None
     for _ in range(max_pages):
-        params: dict[str, Any] = {"prefix": prefix, "max_results": PAGE_SIZE}
+        params: dict[str, Any] = {
+            "prefix": prefix,
+            "max_results": PAGE_SIZE,
+            "tags": "true",
+            "context": "true",
+        }
         if cursor:
             params["next_cursor"] = cursor
-        body = await _admin_get(f"resources/{resource_type}/upload", params)
+        body = await _admin_get(f"resources/{resource_type}/{delivery_type}", params)
         found.extend(body.get("resources", []))
         cursor = body.get("next_cursor")
         if not cursor:

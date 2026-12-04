@@ -5,7 +5,7 @@ system status report.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 """
 
 from datetime import datetime
@@ -17,6 +17,9 @@ from app.schemas.common import CamelModel
 from app.schemas.entities import MediaUsage
 
 AssetKind = Literal["image", "video", "raw"]
+# upload: public delivery. authenticated: protected experience documents, which
+# are only reachable through signed, server-side requests.
+DeliveryType = Literal["upload", "authenticated"]
 
 
 class AssetOut(CamelModel):
@@ -29,10 +32,16 @@ class AssetOut(CamelModel):
     ratio: str | None = None
     duration: float | None = None
     created_at: str | None = None
+    # Empty for authenticated files: their address is never handed out.
     url: str
+    delivery_type: DeliveryType = "upload"
     folder: str
     filename: str
     namespace: Literal["v2", "legacy", "external"]
+    # Which site shows it now (ignoring earlier versions); none: no live use.
+    site: Literal["new", "classic", "both", "none"] = "none"
+    tags: list[str] = []
+    context: dict[str, str] = {}
     media_id: int | None = None
     usages: list[MediaUsage] = []
     pages: list[str] = []
@@ -49,6 +58,20 @@ class InventoryTotals(CamelModel):
     unused_bytes: int
     unregistered: int
     missing: int
+    # Protected documents (authenticated delivery).
+    protected: int = 0
+    # Files outside the portfolio-v2 folder, i.e. uploaded for the old site.
+    legacy: int = 0
+    legacy_bytes: int = 0
+    # Legacy files the new site still shows; move or re-upload them first.
+    legacy_needed: int = 0
+    # Files only the old site's sections use.
+    classic_only: int = 0
+    classic_only_bytes: int = 0
+    # Estimate of what retiring the old site frees: unused, history-only and
+    # old-site-only files inside this app's folder. Not a promise; each file is
+    # checked again when a cleanup is planned.
+    recoverable_bytes: int = 0
 
 
 class InventoryOut(CamelModel):

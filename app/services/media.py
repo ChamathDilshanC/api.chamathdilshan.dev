@@ -5,7 +5,7 @@ validated against what Cloudinary detected, and protected while content uses the
 
 @author ChamathDilshanC
 @created 2026-09-07
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 """
 
 import json
@@ -244,6 +244,12 @@ class Reference:
     text: str
     # The public page that shows it, when that is known.
     page: str = ""
+    site: Literal["new", "classic", "both"] = "both"
+
+
+def _site(key: str) -> Literal["new", "classic"]:
+    """Which site draws a section: v2 keys belong to the redesign."""
+    return "new" if key.startswith("v2.") else "classic"
 
 
 def _text(value: object) -> str:
@@ -292,8 +298,9 @@ async def references(db: AsyncSession) -> list[Reference]:
         value: object,
         state: Literal["published", "draft", "history"] = "published",
         page: str = "",
+        site: Literal["new", "classic", "both"] = "both",
     ) -> None:
-        found.append(Reference(where, label, folder, state, _text(value), page))
+        found.append(Reference(where, label, folder, state, _text(value), page, site))
 
     def title(key: str) -> str:
         spec = SECTIONS.get(key)
@@ -303,16 +310,18 @@ async def references(db: AsyncSession) -> list[Reference]:
     for section in await db.scalars(select(Section)):
         stored.add(section.key)
         add(f"section:{section.key}", title(section.key),
-            f"sections/{_folder_part(section.key)}", section.data, page=_page(section.key))
+            f"sections/{_folder_part(section.key)}", section.data, page=_page(section.key),
+            site=_site(section.key))
     for key in SECTIONS.keys() - stored:
         add(f"section:{key}", title(key), f"sections/{_folder_part(key)}", default_section(key),
-            page=_page(key))
+            page=_page(key), site=_site(key))
     for draft in await db.scalars(select(SectionDraft)):
         add(f"section:{draft.key}", f"{title(draft.key)} (draft)",
-            f"sections/{_folder_part(draft.key)}", draft.data, "draft")
+            f"sections/{_folder_part(draft.key)}", draft.data, "draft", site=_site(draft.key))
     for revision in await db.scalars(select(SectionRevision)):
         add(f"revision:{revision.id}", f"{title(revision.key)} (earlier version)",
-            f"sections/{_folder_part(revision.key)}", revision.data, "history")
+            f"sections/{_folder_part(revision.key)}", revision.data, "history",
+            site=_site(revision.key))
     for project in await db.scalars(select(Project)):
         add(f"project:{project.id}", project.title, f"projects/{project.id}",
             [project.thumbnail, project.hero, project.gallery, project.seo,
@@ -333,8 +342,9 @@ async def references(db: AsyncSession) -> list[Reference]:
     for skill in await db.scalars(select(Skill)):
         add(f"skill:{skill.id}", skill.name, f"skills/{skill.id}", skill.icon, page="/about")
     for job in await db.scalars(select(Experience)):
-        add(f"experience:{job.id}", job.company, f"experience/{job.id}", job.logo,
-            page="/about")
+        # Protected documents count too: they are authenticated Cloudinary files.
+        add(f"experience:{job.id}", job.company, f"experience/{job.id}",
+            [job.logo, job.documents], page="/about")
     return found
 
 
@@ -347,7 +357,7 @@ def matching(refs: list[Reference], public_id: str) -> list[MediaUsage]:
         if pattern.search(ref.text):
             found.setdefault(
                 (ref.where, ref.state),
-                MediaUsage(where=ref.where, label=ref.label, state=ref.state),
+                MediaUsage(where=ref.where, label=ref.label, state=ref.state, site=ref.site),
             )
     return list(found.values())
 

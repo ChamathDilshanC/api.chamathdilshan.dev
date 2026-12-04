@@ -558,6 +558,9 @@ class MediaUsage(CamelModel):
     label: str
     # published: live now; draft: awaiting publish; history: only an old version.
     state: Literal["published", "draft", "history"] = "published"
+    # new: the redesigned site's v2 sections; classic: the old site's sections;
+    # both: projects, articles, experience and skills, which both sites show.
+    site: Literal["new", "classic", "both"] = "both"
 
 
 class MediaReplaceIn(CamelModel):

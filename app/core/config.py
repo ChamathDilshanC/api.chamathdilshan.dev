@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     MEDIA_CLEANUP_ENABLED: bool = False
     # Comma-separated public id prefixes the cleanup must never delete.
     MEDIA_CLEANUP_PROTECT: str = ""
+    # Set only after the new site is live and the owner approves retiring the old
+    # one: files used by nothing but the old site's sections may then be planned
+    # for deletion. Until then those uses block a cleanup like any other.
+    MEDIA_CLASSIC_SITE_RETIRED: bool = False
 
     # --- Caching (CACHING.md §17) ---
     REDIS_URL: str = "redis://localhost:6379/0"

@@ -3,7 +3,7 @@
 @description Environment variables, release order and rollback.
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 -->
 
 # Environment and deployment
@@ -14,6 +14,7 @@
 |---|---|---|
 | `MEDIA_CLEANUP_ENABLED` | `false` | Allows permanent deletion |
 | `MEDIA_CLEANUP_PROTECT` | empty | Public-id prefixes never deleted |
+| `MEDIA_CLASSIC_SITE_RETIRED` | `false` | Old-site-only files may be planned for deletion (after launch and approval) |
 | `ANALYTICS_RETENTION_DAYS` | `400` | Event retention |
 | `ANALYTICS_UTC_OFFSET_MINUTES` | `330` | Reporting day boundary |
 | `RATE_LIMIT_ANALYTICS_PER_MINUTE` | `120` | Collector limit per address |
