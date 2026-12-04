@@ -29,6 +29,8 @@ Existing routes keep their behaviour. New response fields are additions.
 | `GET /api/preview/content` | Sections with drafts applied |
 | `GET /api/preview/projects` | Projects including drafts, excluding archived |
 | `GET /api/preview/posts` | Articles including drafts |
+| `GET /api/preview/experience` | Experience with drafts applied |
+| `GET /api/preview/skills` | Skills with drafts applied |
 
 Preview routes need header `X-Preview-Token` and are never cached.
 
@@ -43,6 +45,32 @@ Preview routes need header `X-Preview-Token` and are never cached.
 | `GET /api/admin/media/inventory` | Account listing with references |
 | `POST /api/admin/media/cleanup/plan` | Dry run |
 | `POST /api/admin/media/cleanup/execute` | Guarded deletion; see `CLOUDINARY.md` |
+
+## Drafts for projects, articles, experience and skills
+
+`{kind}` is `project`, `post`, `experience` or `skill`.
+
+| Method and path | Does |
+|---|---|
+| `GET /api/admin/content-drafts` | Every pending draft: kind, id, time |
+| `GET /api/admin/content/{kind}/{id}` | Published version, live data, pending draft and timestamps |
+| `PUT /api/admin/content/{kind}/{id}/draft` | Save a draft; the website does not change |
+| `DELETE /api/admin/content/{kind}/{id}/draft` | Discard the draft |
+| `POST /api/admin/content/{kind}/{id}/publish` | Publish the draft, or a hidden item as saved (409 if nothing new, 422 if incomplete) |
+| `POST /api/admin/content/{kind}/{id}/unpublish` | Hide it, keeping draft and history (409 for skills) |
+| `GET /api/admin/content/{kind}/{id}/revisions` | Published versions, newest first (30 kept) |
+| `POST /api/admin/content/{kind}/{id}/revisions/{revisionId}/restore` | Copy a version into the draft |
+
+The original `PUT` routes still publish immediately. They record history, and the fields
+they change are merged into a pending draft so publishing it later does not undo them.
+Media alt text and list order are not versioned.
+
+## Public routes changed
+
+| Method and path | Change |
+|---|---|
+| `GET /api/experience/{id}/documents/{documentId}` | Streams the image (no redirect, so the storage URL is never revealed) |
+| `POST /api/chat` | Accepts `site: "classic" \| "editorial"`; 404 when the assistant is turned off. Deploy before the new frontend |
 
 ## Content collections
 

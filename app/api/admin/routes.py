@@ -14,6 +14,7 @@ from app.integrations.cloudinary import CloudinaryError
 from app.integrations.github import GitHubError
 from app.media_specs import MEDIA_SPECS, MediaSpecOut, spec_out
 from app.models import (
+    ContentDraft,
     Experience,
     Media,
     Post,
@@ -26,6 +27,8 @@ from app.schemas.analytics import AnalyticsOut
 from app.schemas.common import CamelModel
 from app.schemas.entities import (
     AuditOut,
+    ContentDraftSummary,
+    ContentState,
     ExperienceDocumentIn,
     ExperienceDocumentRegister,
     ExperienceDocumentSignature,
@@ -82,6 +85,7 @@ from app.services import (
     skills,
     studio,
     system,
+    versions,
 )
 from app.services.article_import import ArticleImportIn, ArticleImportOut, import_article
 
@@ -133,7 +137,7 @@ async def overview(db: DB) -> dict[str, Any]:
         "media": await count(Media),
         "mediaBytes": int(await db.scalar(select(func.coalesce(func.sum(Media.bytes), 0))) or 0),
         "experience": await count(Experience),
-        "drafts": await count(SectionDraft),
+        "drafts": await count(SectionDraft) + await count(ContentDraft),
         "mediaConfigured": settings.cloudinary_configured,
         "recent": [
             AuditOut.model_validate(r, from_attributes=True).model_dump(by_alias=True, mode="json")
@@ -267,6 +271,7 @@ async def create_project_from_studio(
         row = await studio.create_project(db, data)
     except GitHubError as exc:
         raise _studio_error(exc) from exc
+    await versions.created(db, "project", row.id, admin.email)
     await audit.record(db, "project-studio.create", actor=admin.email, target=row.slug, ip=admin.ip)
     return projects.to_out(row)
 
@@ -373,13 +378,16 @@ async def get_project(project_id: int, db: DB) -> Any:
 @router.post("/projects", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
 async def create_project(data: ProjectIn, admin: CurrentAdmin, db: DB) -> Any:
     result = await projects.create(db, data)
+    await versions.created(db, "project", result.id, admin.email)
     await audit.record(db, "project.create", actor=admin.email, target=result.slug, ip=admin.ip)
     return result
 
 
 @router.put("/projects/{project_id}", response_model=ProjectOut)
 async def update_project(project_id: int, data: ProjectIn, admin: CurrentAdmin, db: DB) -> Any:
-    result = await projects.update(db, project_id, data)
+    result = await versions.save_live(
+        db, "project", project_id, lambda: projects.update(db, project_id, data), admin.email
+    )
     await audit.record(db, "project.update", actor=admin.email, target=result.slug, ip=admin.ip)
     return result
 
@@ -413,13 +421,16 @@ async def get_post(post_id: int, db: DB) -> Any:
 @router.post("/posts", response_model=PostOut, status_code=status.HTTP_201_CREATED)
 async def create_post(data: PostIn, admin: CurrentAdmin, db: DB) -> Any:
     result = await posts.create(db, data)
+    await versions.created(db, "post", result.id, admin.email)
     await audit.record(db, "post.create", actor=admin.email, target=result.slug, ip=admin.ip)
     return result
 
 
 @router.put("/posts/{post_id}", response_model=PostOut)
 async def update_post(post_id: int, data: PostIn, admin: CurrentAdmin, db: DB) -> Any:
-    result = await posts.update(db, post_id, data)
+    result = await versions.save_live(
+        db, "post", post_id, lambda: posts.update(db, post_id, data), admin.email
+    )
     await audit.record(db, "post.update", actor=admin.email, target=result.slug, ip=admin.ip)
     return result
 
@@ -464,6 +475,7 @@ async def get_experience(experience_id: int, db: DB) -> Any:
 @router.post("/experience", response_model=ExperienceOut, status_code=status.HTTP_201_CREATED)
 async def create_experience(data: ExperienceIn, admin: CurrentAdmin, db: DB) -> Any:
     result = await experience.create(db, data)
+    await versions.created(db, "experience", result.id, admin.email)
     await audit.record(
         db, "experience.create", actor=admin.email, target=result.company, ip=admin.ip
     )
@@ -474,7 +486,13 @@ async def create_experience(data: ExperienceIn, admin: CurrentAdmin, db: DB) -> 
 async def update_experience(
     experience_id: int, data: ExperienceIn, admin: CurrentAdmin, db: DB
 ) -> Any:
-    result = await experience.update(db, experience_id, data)
+    result = await versions.save_live(
+        db,
+        "experience",
+        experience_id,
+        lambda: experience.update(db, experience_id, data),
+        admin.email,
+    )
     await audit.record(
         db, "experience.update", actor=admin.email, target=result.company, ip=admin.ip
     )
@@ -498,13 +516,16 @@ async def list_skills(db: DB) -> Any:
 @router.post("/skills", response_model=SkillOut, status_code=status.HTTP_201_CREATED)
 async def create_skill(data: SkillIn, admin: CurrentAdmin, db: DB) -> Any:
     result = await skills.create(db, data)
+    await versions.created(db, "skill", result.id, admin.email)
     await audit.record(db, "skill.create", actor=admin.email, target=result.name, ip=admin.ip)
     return result
 
 
 @router.put("/skills/{skill_id}", response_model=SkillOut)
 async def update_skill(skill_id: int, data: SkillIn, admin: CurrentAdmin, db: DB) -> Any:
-    result = await skills.update(db, skill_id, data)
+    result = await versions.save_live(
+        db, "skill", skill_id, lambda: skills.update(db, skill_id, data), admin.email
+    )
     await audit.record(db, "skill.update", actor=admin.email, target=result.name, ip=admin.ip)
     return result
 
@@ -519,6 +540,88 @@ async def delete_skill(skill_id: int, admin: CurrentAdmin, db: DB) -> None:
 async def reorder_skills(data: ReorderIn, admin: CurrentAdmin, db: DB) -> Any:
     result = await skills.reorder(db, data.ids)
     await audit.record(db, "skill.reorder", actor=admin.email, ip=admin.ip)
+    return result
+
+
+# --- drafts and versions of collection items -----------------------------------
+
+
+@router.get("/content-drafts", response_model=list[ContentDraftSummary])
+async def list_content_drafts(db: DB) -> Any:
+    return await versions.pending(db)
+
+
+@router.get("/content/{kind}/{item_id}", response_model=ContentState)
+async def get_content_state(kind: versions.KindName, item_id: int, db: DB) -> Any:
+    return await versions.state(db, kind, item_id)
+
+
+@router.put("/content/{kind}/{item_id}/draft", response_model=ContentState)
+async def save_content_draft(
+    kind: versions.KindName,
+    item_id: int,
+    admin: CurrentAdmin,
+    db: DB,
+    data: Annotated[dict[str, Any], Body()],
+) -> Any:
+    try:
+        result = await versions.save_draft(db, kind, item_id, data, admin.email)
+    except ValidationError as exc:
+        raise _invalid(exc) from exc
+    await audit.record(db, f"{kind}.draft", actor=admin.email, target=str(item_id), ip=admin.ip)
+    return result
+
+
+@router.delete("/content/{kind}/{item_id}/draft", response_model=ContentState)
+async def discard_content_draft(
+    kind: versions.KindName, item_id: int, admin: CurrentAdmin, db: DB
+) -> Any:
+    result = await versions.discard(db, kind, item_id)
+    await audit.record(
+        db, f"{kind}.draft-discard", actor=admin.email, target=str(item_id), ip=admin.ip
+    )
+    return result
+
+
+@router.post("/content/{kind}/{item_id}/publish", response_model=ContentState)
+async def publish_content(
+    kind: versions.KindName, item_id: int, admin: CurrentAdmin, db: DB
+) -> Any:
+    try:
+        result = await versions.publish(db, kind, item_id, admin.email)
+    except ValidationError as exc:
+        raise _invalid(exc) from exc
+    await audit.record(db, f"{kind}.publish", actor=admin.email, target=str(item_id), ip=admin.ip)
+    return result
+
+
+@router.post("/content/{kind}/{item_id}/unpublish", response_model=ContentState)
+async def unpublish_content(
+    kind: versions.KindName, item_id: int, admin: CurrentAdmin, db: DB
+) -> Any:
+    result = await versions.unpublish(db, kind, item_id)
+    await audit.record(
+        db, f"{kind}.unpublish", actor=admin.email, target=str(item_id), ip=admin.ip
+    )
+    return result
+
+
+@router.get("/content/{kind}/{item_id}/revisions", response_model=list[RevisionOut])
+async def list_content_revisions(kind: versions.KindName, item_id: int, db: DB) -> Any:
+    return await versions.revisions(db, kind, item_id)
+
+
+@router.post(
+    "/content/{kind}/{item_id}/revisions/{revision_id}/restore", response_model=ContentState
+)
+async def restore_content_revision(
+    kind: versions.KindName, item_id: int, revision_id: int, admin: CurrentAdmin, db: DB
+) -> Any:
+    try:
+        result = await versions.restore(db, kind, item_id, revision_id, admin.email)
+    except ValidationError as exc:
+        raise _invalid(exc) from exc
+    await audit.record(db, f"{kind}.restore", actor=admin.email, target=str(item_id), ip=admin.ip)
     return result
 
 

@@ -223,6 +223,35 @@ class SectionRevision(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class ContentDraft(Base):
+    """Unpublished changes to one project, article, company or skill.
+
+    The live row keeps serving visitors until the draft is published.
+    """
+
+    __tablename__ = "content_drafts"
+
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    item_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    actor: Mapped[str] = mapped_column(String(320), default="")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class ContentRevision(Base):
+    """A published version of a project, article, company or skill."""
+
+    __tablename__ = "content_revisions"
+    __table_args__ = (Index("ix_content_revisions_item", "kind", "item_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    item_id: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    actor: Mapped[str] = mapped_column(String(320), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class AnalyticsEvent(Base):
     """One anonymous visitor event. Holds no address, cookie or personal data."""
 

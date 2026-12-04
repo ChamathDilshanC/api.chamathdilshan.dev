@@ -15,6 +15,7 @@
 | `0006` | Tables `section_drafts`, `section_revisions` |
 | `0007` | Table `analytics_events` |
 | `0008` | Columns `projects.archived` (default false), `posts.tags` (default `[]`) |
+| `0009` | Tables `content_drafts`, `content_revisions` |
 
 Verified locally on SQLite: `upgrade head`, `alembic check` (no drift), downgrade and
 upgrade again. **Not yet run on PostgreSQL.**
@@ -28,7 +29,8 @@ upgrade again. **Not yet run on PostgreSQL.**
 
 Rollback: the previous API ignores the new tables and columns, so redeploy it and leave
 the schema. `alembic downgrade 0005_ai_provider_metadata` drops drafts, history, analytics,
-tags and archive flags; use it only if that data may be lost.
+tags, archive flags and collection drafts; use it only if that data may be lost.
+While the previous API is running, documents kept only for history stay in private storage.
 
 ## Content migration
 

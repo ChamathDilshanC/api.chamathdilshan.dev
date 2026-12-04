@@ -1,7 +1,6 @@
 """
 @file posts.py
-@description Journal posts: admin CRUD, the public read model and the draft
-preview list.
+@description Journal posts: admin CRUD and the public read model.
 
 @author ChamathDilshanC
 @created 2026-09-07
@@ -16,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import flush_content, get_or_set, key
 from app.models import Post
 from app.schemas.entities import PostIn, PostOut, PostPublic
+from app.services import history
 from app.services.common import dump, not_found, slugify, unique_slug
 
 
@@ -79,6 +79,27 @@ async def _flush(*slugs: str) -> None:
     await flush_content(tags=tags, paths=paths)
 
 
+async def write(db: AsyncSession, row: Post, data: PostIn) -> None:
+    """Applies validated content to an existing row, keeping its slug unique."""
+    wanted = data.slug or row.slug
+    if wanted != row.slug:
+        row.slug = await unique_slug(
+            db, Post.slug, wanted, exclude_id=row.id, id_column=Post.id
+        )
+    _apply(row, data)
+
+
+async def flush(*slugs: str) -> None:
+    await _flush(*slugs)
+
+
+def shadow(row: Post, data: PostIn) -> Post:
+    """The row as it would look with `data` published. Never added to a session."""
+    copy = Post(id=row.id, slug=data.slug or row.slug, updated_at=row.updated_at)
+    _apply(copy, data)
+    return copy
+
+
 async def list_admin(db: AsyncSession) -> list[PostOut]:
     rows = await db.scalars(select(Post).order_by(Post.date.desc(), Post.id.desc()))
     return [to_out(r) for r in rows]
@@ -104,10 +125,7 @@ async def create(db: AsyncSession, data: PostIn) -> PostOut:
 async def update(db: AsyncSession, post_id: int, data: PostIn) -> PostOut:
     row = await get(db, post_id)
     old_slug = row.slug
-    wanted = data.slug or old_slug
-    if wanted != old_slug:
-        row.slug = await unique_slug(db, Post.slug, wanted, exclude_id=row.id, id_column=Post.id)
-    _apply(row, data)
+    await write(db, row, data)
     await db.commit()
     await _flush(old_slug, row.slug)
     return to_out(row)
@@ -116,6 +134,7 @@ async def update(db: AsyncSession, post_id: int, data: PostIn) -> PostOut:
 async def delete(db: AsyncSession, post_id: int) -> str:
     row = await get(db, post_id)
     slug = row.slug
+    await history.purge(db, "post", post_id)
     await db.delete(row)
     await db.commit()
     await _flush(slug)
@@ -142,9 +161,3 @@ async def public_get(db: AsyncSession, slug: str) -> dict[str, Any] | None:
         key("post", slug), 3600, ["blog", f"post:{slug}"], load
     )
     return result
-
-
-async def preview_list(db: AsyncSession) -> list[dict[str, Any]]:
-    """Every article that can be rendered, drafts included. Never cached."""
-    rows = await db.scalars(select(Post).order_by(Post.date.desc(), Post.id.desc()))
-    return [p for p in (to_public(r) for r in rows) if p is not None]

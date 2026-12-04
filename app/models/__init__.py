@@ -3,6 +3,8 @@
 from app.models.auth import AdminSession, AuditLog, LoginChallenge
 from app.models.content import (
     AnalyticsEvent,
+    ContentDraft,
+    ContentRevision,
     Experience,
     Media,
     Post,
@@ -19,6 +21,8 @@ __all__ = [
     "AdminSession",
     "AnalyticsEvent",
     "AuditLog",
+    "ContentDraft",
+    "ContentRevision",
     "Experience",
     "LoginChallenge",
     "Media",

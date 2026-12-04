@@ -25,6 +25,8 @@ from app.core.db import utcnow
 from app.integrations import cloudinary
 from app.media_specs import MB, MEDIA_SPECS, MediaFacts, MediaReport, MediaSpec, check_media
 from app.models import (
+    ContentDraft,
+    ContentRevision,
     Experience,
     Media,
     Post,
@@ -263,6 +265,18 @@ def _page(key: str) -> str:
     return "All pages"
 
 
+_FOLDERS = {"project": "projects", "post": "journal", "experience": "experience",
+            "skill": "skills"}
+
+
+def _item_folder(kind: str, item_id: int) -> str:
+    return f"{_FOLDERS.get(kind, kind)}/{item_id}"
+
+
+def _item_name(data: dict[str, Any]) -> str:
+    return str(data.get("title") or data.get("company") or data.get("name") or "Untitled")
+
+
 async def references(db: AsyncSession) -> list[Reference]:
     """Every document that can point at media: live content, drafts and history.
 
@@ -309,6 +323,12 @@ async def references(db: AsyncSession) -> list[Reference]:
     for post in await db.scalars(select(Post)):
         add(f"post:{post.id}", post.title, f"journal/{post.id}", [post.cover, post.sections],
             page=f"/thoughts/{post.slug}")
+    for pending in await db.scalars(select(ContentDraft)):
+        add(f"{pending.kind}:{pending.item_id}", f"{_item_name(pending.data)} (draft)",
+            _item_folder(pending.kind, pending.item_id), pending.data, "draft")
+    for version in await db.scalars(select(ContentRevision)):
+        add(f"content-revision:{version.id}", f"{_item_name(version.data)} (earlier version)",
+            _item_folder(version.kind, version.item_id), version.data, "history")
     for skill in await db.scalars(select(Skill)):
         add(f"skill:{skill.id}", skill.name, f"skills/{skill.id}", skill.icon, page="/about")
     for job in await db.scalars(select(Experience)):
@@ -407,6 +427,7 @@ async def _repoint(
     rows and revisions are the caller's business. The caller commits."""
     targets: tuple[tuple[type[Any], tuple[str, ...]], ...] = (
         (SectionDraft, ("data",)),
+        (ContentDraft, ("data",)),
         (Project, ("thumbnail", "hero", "gallery", "seo", "template_config", "studio_content")),
         (ProjectStudioDraft, ("content",)),
         (Post, ("cover", "sections")),
@@ -499,6 +520,8 @@ async def organize(db: AsyncSession) -> MediaOrganizeOut:
             section_model.data = cast(dict[str, Any], _replace(section_model.data, *swap))
         for revision_model in await db.scalars(select(SectionRevision)):
             revision_model.data = cast(dict[str, Any], _replace(revision_model.data, *swap))
+        for item_version in await db.scalars(select(ContentRevision)):
+            item_version.data = cast(dict[str, Any], _replace(item_version.data, *swap))
         await _repoint(db, *swap)
         moved += 1
     await db.commit()

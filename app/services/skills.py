@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import flush_content, get_or_set, key
 from app.models import Skill
 from app.schemas.entities import SkillIn, SkillOut, SkillPublic
+from app.services import history
 from app.services.common import dump, not_found
 
 
@@ -37,6 +38,14 @@ def _apply(row: Skill, data: SkillIn) -> None:
 
 async def _flush() -> None:
     await flush_content(tags=["skills"], paths=["/", "/about"])
+
+
+def write(row: Skill, data: SkillIn) -> None:
+    _apply(row, data)
+
+
+async def flush() -> None:
+    await _flush()
 
 
 async def list_admin(db: AsyncSession) -> list[SkillOut]:
@@ -72,6 +81,7 @@ async def update(db: AsyncSession, skill_id: int, data: SkillIn) -> SkillOut:
 async def delete(db: AsyncSession, skill_id: int) -> str:
     row = await get(db, skill_id)
     name = row.name
+    await history.purge(db, "skill", skill_id)
     await db.delete(row)
     await db.commit()
     await _flush()
@@ -88,15 +98,19 @@ async def reorder(db: AsyncSession, ids: list[int]) -> list[SkillOut]:
     return await list_admin(db)
 
 
+def to_public_list(rows: list[Skill]) -> list[dict[str, Any]]:
+    return [
+        dump(SkillPublic(name=r.name, category=r.category, icon=r.icon, featured=r.featured,
+                         visible=r.visible))
+        for r in rows
+        if r.featured or r.visible
+    ]
+
+
 async def public_list(db: AsyncSession) -> list[dict[str, Any]]:
     async def load() -> list[dict[str, Any]]:
         rows = await db.scalars(select(Skill).order_by(Skill.sort_order, Skill.id))
-        return [
-            dump(SkillPublic(name=r.name, category=r.category, icon=r.icon, featured=r.featured,
-                             visible=r.visible))
-            for r in rows
-            if r.featured or r.visible
-        ]
+        return to_public_list(list(rows))
 
     result: list[dict[str, Any]] = await get_or_set(key("skills", "list"), 3600, ["skills"], load)
     return result

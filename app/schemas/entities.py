@@ -517,6 +517,26 @@ class RevisionOut(CamelModel):
     data: dict[str, object]
 
 
+class ContentState(CamelModel):
+    """One item of a collection with its live content and any waiting draft."""
+
+    kind: str
+    id: int
+    # None for kinds without a published switch (skills).
+    published: bool | None
+    updated_at: datetime
+    live: dict[str, object]
+    draft: dict[str, object] | None = None
+    draft_updated_at: datetime | None = None
+    draft_actor: str = ""
+
+
+class ContentDraftSummary(CamelModel):
+    kind: str
+    id: int
+    updated_at: datetime
+
+
 class MediaUsage(CamelModel):
     where: str
     label: str

@@ -11,7 +11,7 @@ from app.integrations.cloudinary import CloudinaryError
 from app.security import preview
 from app.security.deps import DB
 from app.security.rate_limit import document_limit
-from app.services import documents, experience, posts, projects, sections, skills
+from app.services import documents, experience, posts, projects, sections, skills, versions
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -58,13 +58,25 @@ async def preview_content(
 @router.get("/preview/projects")
 async def preview_projects(response: Response, db: DB, token: PreviewPass = None) -> Any:
     await _require_preview(db, response, token)
-    return await projects.preview_list(db)
+    return await versions.preview_projects(db)
 
 
 @router.get("/preview/posts")
 async def preview_posts(response: Response, db: DB, token: PreviewPass = None) -> Any:
     await _require_preview(db, response, token)
-    return await posts.preview_list(db)
+    return await versions.preview_posts(db)
+
+
+@router.get("/preview/experience")
+async def preview_experience(response: Response, db: DB, token: PreviewPass = None) -> Any:
+    await _require_preview(db, response, token)
+    return await versions.preview_experience(db)
+
+
+@router.get("/preview/skills")
+async def preview_skills(response: Response, db: DB, token: PreviewPass = None) -> Any:
+    await _require_preview(db, response, token)
+    return await versions.preview_skills(db)
 
 
 @router.get("/projects")
