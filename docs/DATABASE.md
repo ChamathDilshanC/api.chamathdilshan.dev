@@ -16,6 +16,7 @@
 | `0007` | Table `analytics_events` |
 | `0008` | Columns `projects.archived` (default false), `posts.tags` (default `[]`) |
 | `0009` | Tables `content_drafts`, `content_revisions` |
+| `0010` | Column `posts.body` (JSON, nullable) |
 
 Verified locally on SQLite: `upgrade head`, `alembic check` (no drift), downgrade and
 upgrade again. **Not yet run on PostgreSQL.**

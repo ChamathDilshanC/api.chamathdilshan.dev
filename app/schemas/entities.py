@@ -19,6 +19,7 @@ from app.schemas.common import (
     Stat,
     widget,
 )
+from app.schemas.richtext import clean_document
 
 # --- projects -----------------------------------------------------------------
 
@@ -187,8 +188,22 @@ class PostIn(CamelModel):
     cover: MediaItem | None = Field(
         default=None, json_schema_extra={"mediaSpec": "article.cover"}
     )
-    sections: Annotated[list[PostSectionIn], Field(max_length=40)] = []
+    body: dict[str, Any] | None = Field(
+        default=None,
+        title="Article body",
+        description="Rich text. While it is filled in, it replaces the classic sections.",
+        json_schema_extra=widget("richtext"),
+    )
+    sections: Annotated[
+        list[PostSectionIn],
+        Field(max_length=40, title="Classic sections"),
+    ] = []
     published: bool = False
+
+    @field_validator("body")
+    @classmethod
+    def _safe_body(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return None if value is None else clean_document(value)
 
     @model_validator(mode="after")
     def _publishable(self) -> Self:
@@ -220,6 +235,7 @@ class PostPublic(CamelModel):
     tags: list[str] = []
     cover: MediaItem
     sections: list[PostSectionPublic]
+    body: dict[str, Any] | None = None
 
 
 # --- skills -------------------------------------------------------------------

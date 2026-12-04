@@ -76,6 +76,10 @@ Media alt text and list order are not versioned.
 
 - Projects gain `archived` (archiving unpublishes).
 - Posts gain `tags` (at most 12), also in the public shape.
+- Posts gain `body`: the editor's JSON document (never HTML), or null. Only listed blocks,
+  marks and attributes are stored; addresses are checked; at most 5000 nodes and 200,000
+  characters. While present, the new site renders it instead of `sections`, which are kept.
+  The current production frontend renders `sections` only.
 
 ## Operations and analytics
 

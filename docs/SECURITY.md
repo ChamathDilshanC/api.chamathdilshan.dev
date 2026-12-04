@@ -35,6 +35,8 @@ authorised on the API.
   40) and documents a per-address cap (`RATE_LIMIT_DOCUMENTS_PER_MINUTE`, 60). Counters
   live in process memory, so each instance counts separately.
 - Draft content is only readable with an owner session or a preview pass.
+- Article bodies are stored as a validated JSON tree with an allow-list of blocks, marks,
+  attributes and address schemes; the frontend builds elements from it and parses no HTML.
 
 ## Not verified here
 

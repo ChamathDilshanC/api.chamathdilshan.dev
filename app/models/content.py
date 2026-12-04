@@ -134,6 +134,8 @@ class Post(Base):
     cover: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     # [{title, paragraphs: [...], images: [{url, alt}]}]
     sections: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    # Rich text document; while present it replaces `sections` on the new site.
+    body: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     tags: Mapped[list[str]] = mapped_column(JSONType, default=list, server_default=text("'[]'"))
     published: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

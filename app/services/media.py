@@ -321,7 +321,8 @@ async def references(db: AsyncSession) -> list[Reference]:
         where = f"project:{studio.project_id}" if studio.project_id else f"studio:{studio.id}"
         add(where, "GitHub Studio draft", "studio", [studio.content], "draft")
     for post in await db.scalars(select(Post)):
-        add(f"post:{post.id}", post.title, f"journal/{post.id}", [post.cover, post.sections],
+        add(f"post:{post.id}", post.title, f"journal/{post.id}",
+            [post.cover, post.sections, post.body],
             page=f"/thoughts/{post.slug}")
     for pending in await db.scalars(select(ContentDraft)):
         add(f"{pending.kind}:{pending.item_id}", f"{_item_name(pending.data)} (draft)",
@@ -430,7 +431,7 @@ async def _repoint(
         (ContentDraft, ("data",)),
         (Project, ("thumbnail", "hero", "gallery", "seo", "template_config", "studio_content")),
         (ProjectStudioDraft, ("content",)),
-        (Post, ("cover", "sections")),
+        (Post, ("cover", "sections", "body")),
         (Skill, ("icon",)),
         (Experience, ("logo",)),
     )

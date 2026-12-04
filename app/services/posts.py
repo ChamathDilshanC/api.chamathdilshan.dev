@@ -31,6 +31,7 @@ def to_out(row: Post) -> PostOut:
             "tags": row.tags or [],
             "cover": row.cover,
             "sections": row.sections or [],
+            "body": row.body,
             "published": row.published,
             "createdAt": row.created_at,
             "updatedAt": row.updated_at,
@@ -51,6 +52,7 @@ def to_public(row: Post) -> dict[str, Any] | None:
             "tags": row.tags or [],
             "cover": row.cover,
             "sections": row.sections or [],
+            "body": row.body,
         }
     )
     result: dict[str, Any] = dump(model)
@@ -67,6 +69,7 @@ def _apply(row: Post, data: PostIn) -> None:
     row.sections = [
         {**dump(s), "paragraphs": [p for p in s.paragraphs if p.strip()]} for s in data.sections
     ]
+    row.body = data.body
     row.published = data.published
 
 
