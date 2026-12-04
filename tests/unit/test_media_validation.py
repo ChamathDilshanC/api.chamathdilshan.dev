@@ -7,6 +7,8 @@
 @lastModified 2026-12-04
 """
 
+import importlib.util
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -175,3 +177,15 @@ def test_replacing_needs_a_different_file_of_the_same_kind(signed_in: TestClient
     path = f"/api/admin/media/{old['id']}/replace"
     assert signed_in.post(path, json={"replacementId": old["id"]}).status_code == 422
     assert signed_in.post(path, json={"replacementId": 999}).status_code == 404
+
+
+def test_the_requirements_document_matches_the_registry() -> None:
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "doc", root / "scripts" / "media_requirements_doc.py"
+    )
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    written = (root / "docs" / "MEDIA_REQUIREMENTS.md").read_text(encoding="utf-8")
+    assert written == module.render(), "run python scripts/media_requirements_doc.py"
