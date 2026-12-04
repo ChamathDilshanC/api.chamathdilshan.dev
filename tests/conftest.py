@@ -1,10 +1,18 @@
-"""Shared fixtures: a fresh SQLite database per test and helpers to sign in."""
+"""Shared fixtures: a fresh database per test and helpers to sign in.
+
+Tests use a throwaway SQLite file. Set TEST_DATABASE_URL to a local PostgreSQL
+database (postgresql+asyncpg://...@localhost or 127.0.0.1) to run the same suite
+on PostgreSQL; every table in it is dropped and recreated for each test, so
+point it only at a database made for this. Remote hosts are refused.
+"""
 
 import asyncio
+import os
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import pytest
 from fastapi.testclient import TestClient
@@ -43,13 +51,28 @@ def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
     rate_limit.reset()
 
 
+def _test_database(tmp_path: Path) -> str:
+    url = os.environ.get("TEST_DATABASE_URL", "").strip()
+    if not url:
+        return f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}"
+    parsed = urlparse(url)
+    if not parsed.scheme.startswith("postgresql") or parsed.hostname not in {
+        "localhost",
+        "127.0.0.1",
+    }:
+        raise pytest.UsageError("TEST_DATABASE_URL must be a local PostgreSQL database.")
+    return url
+
+
 @pytest.fixture(autouse=True)
 def database(tmp_path: Path) -> Iterator[None]:
-    url = f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}"
+    url = _test_database(tmp_path)
     engine = create_async_engine(url, poolclass=NullPool)
 
     async def create() -> None:
         async with engine.begin() as conn:
+            if not url.startswith("sqlite"):
+                await conn.run_sync(db_module.Base.metadata.drop_all)
             await conn.run_sync(db_module.Base.metadata.create_all)
 
     asyncio.run(create())
