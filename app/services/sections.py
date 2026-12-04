@@ -101,7 +101,7 @@ async def get_section(db: AsyncSession, key_: str) -> SectionDetail:
     )
 
 
-async def _publish(db: AsyncSession, key_: str, clean: dict[str, Any], actor: str) -> None:
+async def publish_version(db: AsyncSession, key_: str, clean: dict[str, Any], actor: str) -> None:
     """Make `clean` the live version and remember it. The caller commits."""
     row = await db.get(Section, key_)
     if row is None:
@@ -136,7 +136,7 @@ async def save_section(
 ) -> SectionDetail:
     """Validate and publish immediately. Raises pydantic.ValidationError."""
     spec = _spec(key_)
-    await _publish(db, key_, _validate(spec, data), actor)
+    await publish_version(db, key_, _validate(spec, data), actor)
     await db.commit()
     await flush_content(tags=["content"], paths=PUBLIC_PATHS)
     return await get_section(db, key_)
@@ -168,7 +168,7 @@ async def publish_draft(db: AsyncSession, key_: str, actor: str) -> SectionDetai
     draft = await db.get(SectionDraft, key_)
     if draft is None:
         raise conflict("There is no draft to publish.")
-    await _publish(db, key_, _validate(spec, draft.data), actor)
+    await publish_version(db, key_, _validate(spec, draft.data), actor)
     await db.delete(draft)
     await db.commit()
     await flush_content(tags=["content"], paths=PUBLIC_PATHS)

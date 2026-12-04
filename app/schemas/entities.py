@@ -508,3 +508,12 @@ class MediaUsage(CamelModel):
     label: str
     # published: live now; draft: awaiting publish; history: only an old version.
     state: Literal["published", "draft", "history"] = "published"
+
+
+class MediaReplaceIn(CamelModel):
+    replacement_id: int
+
+
+class MediaReplaceOut(CamelModel):
+    # Where the old file was in use and now shows the new one.
+    replaced: list[MediaUsage]

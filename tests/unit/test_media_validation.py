@@ -146,3 +146,32 @@ def test_a_draft_protects_its_image(signed_in: TestClient) -> None:
     blocked = signed_in.delete(f"/api/admin/media/{media['id']}")
     assert blocked.status_code == 409
     assert blocked.json()["detail"]["usages"][0]["state"] == "draft"
+
+
+def test_replacing_a_file_repoints_content_and_keeps_the_original(
+    signed_in: TestClient, cloudinary_fake: Any
+) -> None:
+    old = signed_in.post("/api/admin/media", json=upload()).json()
+    new = signed_in.post("/api/admin/media", json=upload("chamathdilshan.dev/shot-2")).json()
+    path = "/api/admin/sections/v2.home.statement"
+    data = signed_in.get(path).json()["data"]
+    using = {**data, "image": {"url": old["url"], "alt": ""}}
+    assert signed_in.put(path, json=using).status_code == 200
+
+    res = signed_in.post(
+        f"/api/admin/media/{old['id']}/replace", json={"replacementId": new["id"]}
+    )
+    assert res.status_code == 200, res.text
+    assert [u["where"] for u in res.json()["replaced"]] == ["section:v2.home.statement"]
+    assert signed_in.get(path).json()["data"]["image"]["url"] == new["url"]
+    # Nothing destroyed, and the earlier version still points at the old file.
+    assert cloudinary_fake.destroyed == []
+    revisions = signed_in.get(f"{path}/revisions").json()
+    assert any(r["data"]["image"] and r["data"]["image"]["url"] == old["url"] for r in revisions)
+
+
+def test_replacing_needs_a_different_file_of_the_same_kind(signed_in: TestClient) -> None:
+    old = signed_in.post("/api/admin/media", json=upload()).json()
+    path = f"/api/admin/media/{old['id']}/replace"
+    assert signed_in.post(path, json={"replacementId": old["id"]}).status_code == 422
+    assert signed_in.post(path, json={"replacementId": 999}).status_code == 404

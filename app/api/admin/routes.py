@@ -34,6 +34,8 @@ from app.schemas.entities import (
     MediaOrganizeOut,
     MediaOut,
     MediaRegister,
+    MediaReplaceIn,
+    MediaReplaceOut,
     MediaSignature,
     MediaSignIn,
     MediaUpdate,
@@ -296,7 +298,7 @@ async def save_section(
 
 def _invalid(exc: ValidationError) -> HTTPException:
     return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        422,
         detail=exc.errors(include_url=False, include_context=False, include_input=False),
     )
 
@@ -586,6 +588,20 @@ async def update_media(media_id: int, data: MediaUpdate, db: DB) -> Any:
 async def media_usages(media_id: int, db: DB) -> Any:
     row = await media.get(db, media_id)
     return [u.model_dump(by_alias=True) for u in await media.usages(db, row)]
+
+
+@router.post("/media/{media_id}/replace", response_model=MediaReplaceOut)
+async def replace_media(media_id: int, data: MediaReplaceIn, admin: CurrentAdmin, db: DB) -> Any:
+    result = await media.replace(db, media_id, data.replacement_id, actor=admin.email)
+    await audit.record(
+        db,
+        "media.replace",
+        actor=admin.email,
+        target=f"{media_id}>{data.replacement_id}",
+        ip=admin.ip,
+        detail={"places": len(result.replaced)},
+    )
+    return result
 
 
 @router.delete("/media/{media_id}", status_code=status.HTTP_204_NO_CONTENT)

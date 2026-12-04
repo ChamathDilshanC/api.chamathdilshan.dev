@@ -19,6 +19,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import flush_content
 from app.core.config import settings
 from app.core.db import utcnow
 from app.integrations import cloudinary
@@ -34,11 +35,17 @@ from app.models import (
     SectionRevision,
     Skill,
 )
-from app.schemas.entities import MediaOrganizeOut, MediaOut, MediaRegister, MediaUsage
+from app.schemas.entities import (
+    MediaOrganizeOut,
+    MediaOut,
+    MediaRegister,
+    MediaReplaceOut,
+    MediaUsage,
+)
 from app.schemas.sections import SECTIONS
 from app.security.svg import MAX_SVG_BYTES, svg_problems
 from app.services.common import not_found
-from app.services.sections import default_section
+from app.services.sections import PUBLIC_PATHS, default_section, publish_version
 
 log = logging.getLogger(__name__)
 
@@ -380,7 +387,9 @@ def _folder_part(value: str) -> str:
 
 def _replace(value: object, old_url: str, new_url: str, old_id: str, new_id: str) -> object:
     if isinstance(value, str):
-        return value.replace(old_url, new_url).replace(old_id, new_id)
+        # The id is matched as a whole path, so moving "shot" leaves "shot-2" alone.
+        moved = value.replace(old_url, new_url)
+        return re.sub(rf"(?<![\w-]){re.escape(old_id)}(?![\w/-])", lambda _: new_id, moved)
     if isinstance(value, list):
         return [_replace(item, old_url, new_url, old_id, new_id) for item in value]
     if isinstance(value, dict):
@@ -389,6 +398,65 @@ def _replace(value: object, old_url: str, new_url: str, old_id: str, new_id: str
             for key, item in value.items()
         }
     return value
+
+
+async def _repoint(
+    db: AsyncSession, old_url: str, new_url: str, old_id: str, new_id: str
+) -> None:
+    """Rewrite every editable record that points at a file. Published section
+    rows and revisions are the caller's business. The caller commits."""
+    targets: tuple[tuple[type[Any], tuple[str, ...]], ...] = (
+        (SectionDraft, ("data",)),
+        (Project, ("thumbnail", "hero", "gallery", "seo", "template_config", "studio_content")),
+        (ProjectStudioDraft, ("content",)),
+        (Post, ("cover", "sections")),
+        (Skill, ("icon",)),
+        (Experience, ("logo",)),
+    )
+    for model, fields in targets:
+        for row in await db.scalars(select(model)):
+            for field in fields:
+                current = getattr(row, field)
+                changed = _replace(current, old_url, new_url, old_id, new_id)
+                if changed != current:
+                    setattr(row, field, changed)
+
+
+async def replace(
+    db: AsyncSession, media_id: int, replacement_id: int, *, actor: str
+) -> MediaReplaceOut:
+    """Point live content and drafts at another library file.
+
+    Nothing is deleted: the old file stays in the library, and version history
+    keeps pointing at it, so every section change can be restored.
+
+    Raises:
+        HTTPException: 404 for an unknown file, 422 when both ids are the same
+            or the kinds differ.
+    """
+    old = await get(db, media_id)
+    new = await get(db, replacement_id)
+    if old.id == new.id:
+        raise HTTPException(422, detail="Choose a different file.")
+    if old.kind != new.kind:
+        raise HTTPException(422, detail=f"Replace a {old.kind} with another {old.kind}.")
+    used = await usages(db, old)
+    swap = (old.url, new.url, old.public_id, new.public_id)
+
+    stored = {row.key: row.data for row in await db.scalars(select(Section))}
+    # Sections never saved are served from defaults, which count as published.
+    for key in sorted(SECTIONS):
+        current = stored.get(key, default_section(key))
+        changed = cast(dict[str, Any], _replace(current, *swap))
+        if changed != current:
+            await publish_version(db, key, changed, actor)
+    await _repoint(db, *swap)
+    await db.commit()
+    if used:
+        await flush_content(
+            tags=["content", "projects", "blog", "skills", "experience"], paths=PUBLIC_PATHS
+        )
+    return MediaReplaceOut(replaced=used)
 
 
 async def organize(db: AsyncSession) -> MediaOrganizeOut:
@@ -425,54 +493,13 @@ async def organize(db: AsyncSession) -> MediaOrganizeOut:
         new_url = str(result["secure_url"])
         row.public_id = target
         row.url = new_url
-        for section_model in (await db.scalars(select(Section))).all():
-            section_model.data = cast(
-                dict[str, Any],
-                _replace(section_model.data, old_url, new_url, old_id, target),
-            )
-        # Drafts and history must keep pointing at the file in its new place.
-        for draft_model in (await db.scalars(select(SectionDraft))).all():
-            draft_model.data = cast(
-                dict[str, Any],
-                _replace(draft_model.data, old_url, new_url, old_id, target),
-            )
-        for revision_model in (await db.scalars(select(SectionRevision))).all():
-            revision_model.data = cast(
-                dict[str, Any],
-                _replace(revision_model.data, old_url, new_url, old_id, target),
-            )
-        for project_model in (await db.scalars(select(Project))).all():
-            project_model.thumbnail = cast(
-                dict[str, Any] | None,
-                _replace(project_model.thumbnail, old_url, new_url, old_id, target),
-            )
-            project_model.hero = cast(
-                dict[str, Any] | None,
-                _replace(project_model.hero, old_url, new_url, old_id, target),
-            )
-            project_model.gallery = cast(
-                list[dict[str, Any]],
-                _replace(project_model.gallery, old_url, new_url, old_id, target),
-            )
-        for post_model in (await db.scalars(select(Post))).all():
-            post_model.cover = cast(
-                dict[str, Any] | None,
-                _replace(post_model.cover, old_url, new_url, old_id, target),
-            )
-            post_model.sections = cast(
-                list[dict[str, Any]],
-                _replace(post_model.sections, old_url, new_url, old_id, target),
-            )
-        for skill_model in (await db.scalars(select(Skill))).all():
-            skill_model.icon = cast(
-                str | None,
-                _replace(skill_model.icon, old_url, new_url, old_id, target),
-            )
-        for experience_model in (await db.scalars(select(Experience))).all():
-            experience_model.logo = cast(
-                str | None,
-                _replace(experience_model.logo, old_url, new_url, old_id, target),
-            )
+        # Published, draft and historical copies must follow the file to its new place.
+        swap = (old_url, new_url, old_id, target)
+        for section_model in await db.scalars(select(Section)):
+            section_model.data = cast(dict[str, Any], _replace(section_model.data, *swap))
+        for revision_model in await db.scalars(select(SectionRevision)):
+            revision_model.data = cast(dict[str, Any], _replace(revision_model.data, *swap))
+        await _repoint(db, *swap)
         moved += 1
     await db.commit()
     return MediaOrganizeOut(moved=moved, skipped=skipped, shared=shared, failed=failed)
