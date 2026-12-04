@@ -154,6 +154,29 @@ def test_old_events_expire(signed_in: TestClient) -> None:
     assert rows() == []
 
 
+def test_the_collector_removes_expired_events_once_a_day(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import analytics
+
+    send(client)
+
+    async def age() -> None:
+        async with get_sessionmaker()() as db:
+            old = local_day(utcnow()) - timedelta(days=settings.ANALYTICS_RETENTION_DAYS + 1)
+            await db.execute(update(AnalyticsEvent).values(day=old))
+            await db.commit()
+
+    asyncio.run(age())
+    monkeypatch.setattr(analytics, "_last_prune", None)
+    send(client, path="/work")
+    assert [row.path for row in rows()] == ["/work"]
+    # Within the day, collection does not prune again.
+    asyncio.run(age())
+    send(client, path="/about")
+    assert [row.path for row in rows()] == ["/work", "/about"]
+
+
 def test_report_is_private_and_bounded(client: TestClient, signed_in: TestClient) -> None:
     wide = {"start": "2000-01-01", "end": today()}
     assert signed_in.get("/api/admin/analytics", params=wide).status_code == 422

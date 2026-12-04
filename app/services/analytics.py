@@ -28,6 +28,10 @@ from app.security.tokens import session_secret
 
 # Repeats of the same event inside this window are one event (reloads, double taps).
 DEDUPE = timedelta(seconds=10)
+# Expired events are also removed by the collector, at most this often, so the
+# retention promise holds even when nobody opens the report.
+PRUNE_EVERY = timedelta(hours=24)
+_last_prune: datetime | None = None
 TOP = 10
 
 _BOTS = re.compile(
@@ -177,7 +181,16 @@ async def record(
         )
     )
     await db.commit()
+    await _prune_if_due(db, now)
     return True
+
+
+async def _prune_if_due(db: AsyncSession, now: datetime) -> None:
+    global _last_prune
+    if _last_prune is not None and now - _last_prune < PRUNE_EVERY:
+        return
+    _last_prune = now
+    await prune(db)
 
 
 def _between(start: date, end: date, kind: str) -> list[ColumnElement[bool]]:
