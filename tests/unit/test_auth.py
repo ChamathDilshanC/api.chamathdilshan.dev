@@ -174,3 +174,31 @@ def test_id_token_claims_are_checked() -> None:
     ):
         with pytest.raises(GoogleAuthError):
             validate_id_token(_token(**bad), "n-1")
+
+
+def test_the_session_cookie_is_locked_down_outside_development(
+    sent_codes: list[str],
+    google_identity: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.main import app
+    from tests.conftest import ORIGIN
+
+    # Production leaves SESSION_COOKIE_SECURE unset, so the flag follows APP_ENV.
+    monkeypatch.setattr(settings, "SESSION_COOKIE_SECURE", None)
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    assert settings.cookie_secure is True
+    monkeypatch.setattr(settings, "APP_ENV", "test")
+    monkeypatch.setattr(settings, "SESSION_COOKIE_SECURE", True)
+    google_identity()
+    # Secure cookies only travel over https, so the client speaks https.
+    with TestClient(app, base_url="https://testserver", headers={"Origin": ORIGIN}) as secure:
+        google_round_trip(secure)
+        res = secure.post("/api/auth/verify", json={"code": sent_codes[-1]})
+    assert res.status_code == 200, res.text
+    cookie = next(
+        part for part in res.headers.get_list("set-cookie")
+        if part.startswith(f"{settings.SESSION_COOKIE_NAME}=")
+    ).lower()
+    for flag in ("httponly", "secure", "samesite=lax", "path=/", "max-age="):
+        assert flag in cookie, flag
