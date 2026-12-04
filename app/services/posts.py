@@ -1,4 +1,12 @@
-"""Journal posts: admin CRUD and the public read model."""
+"""
+@file posts.py
+@description Journal posts: admin CRUD, the public read model and the draft
+preview list.
+
+@author ChamathDilshanC
+@created 2026-09-07
+@lastModified 2026-12-04
+"""
 
 from typing import Any
 
@@ -20,6 +28,7 @@ def to_out(row: Post) -> PostOut:
             "category": row.category,
             "date": row.date,
             "excerpt": row.excerpt,
+            "tags": row.tags or [],
             "cover": row.cover,
             "sections": row.sections or [],
             "published": row.published,
@@ -39,6 +48,7 @@ def to_public(row: Post) -> dict[str, Any] | None:
             "category": row.category,
             "date": row.date,
             "excerpt": row.excerpt,
+            "tags": row.tags or [],
             "cover": row.cover,
             "sections": row.sections or [],
         }
@@ -52,6 +62,7 @@ def _apply(row: Post, data: PostIn) -> None:
     row.category = data.category
     row.date = data.date
     row.excerpt = data.excerpt
+    row.tags = list(dict.fromkeys(t.strip() for t in data.tags if t.strip()))
     row.cover = dump(data.cover)
     row.sections = [
         {**dump(s), "paragraphs": [p for p in s.paragraphs if p.strip()]} for s in data.sections
@@ -131,3 +142,9 @@ async def public_get(db: AsyncSession, slug: str) -> dict[str, Any] | None:
         key("post", slug), 3600, ["blog", f"post:{slug}"], load
     )
     return result
+
+
+async def preview_list(db: AsyncSession) -> list[dict[str, Any]]:
+    """Every article that can be rendered, drafts included. Never cached."""
+    rows = await db.scalars(select(Post).order_by(Post.date.desc(), Post.id.desc()))
+    return [p for p in (to_public(r) for r in rows) if p is not None]

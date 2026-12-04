@@ -16,6 +16,14 @@ router = APIRouter()
 
 SlugParam = Annotated[str, Path(max_length=120, pattern=r"^[a-z0-9-]+$")]
 DocumentIdParam = Annotated[str, Path(max_length=40, pattern=r"^[A-Za-z0-9_-]+$")]
+PreviewPass = Annotated[str | None, Header(alias="X-Preview-Token", max_length=500)]
+
+
+async def _require_preview(db: DB, response: Response, token: str | None) -> None:
+    """Marks the answer uncacheable and refuses anyone without a live preview pass."""
+    no_store(response)
+    if not await preview.verify(db, token):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="The preview link has expired.")
 
 
 def _cached(request: Request, response: Response, payload: Any) -> Any:
@@ -38,15 +46,23 @@ async def content(request: Request, response: Response, db: DB) -> Any:
 async def preview_content(
     response: Response,
     db: DB,
-    token: Annotated[str | None, Header(alias="X-Preview-Token", max_length=500)] = None,
+    token: PreviewPass = None,
 ) -> Any:
     """Drafts laid over published content, for a signed-in owner's preview only."""
-    no_store(response)
-    if not await preview.verify(db, token):
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED, detail="The preview link has expired."
-        )
+    await _require_preview(db, response, token)
     return await sections.preview_content(db)
+
+
+@router.get("/preview/projects")
+async def preview_projects(response: Response, db: DB, token: PreviewPass = None) -> Any:
+    await _require_preview(db, response, token)
+    return await projects.preview_list(db)
+
+
+@router.get("/preview/posts")
+async def preview_posts(response: Response, db: DB, token: PreviewPass = None) -> Any:
+    await _require_preview(db, response, token)
+    return await posts.preview_list(db)
 
 
 @router.get("/projects")

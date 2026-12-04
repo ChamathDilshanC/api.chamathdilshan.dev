@@ -61,6 +61,7 @@ def to_out(row: Project) -> ProjectOut:
             "repositories": row.repositories or [],
             "featured": row.featured,
             "published": row.published,
+            "archived": bool(row.archived),
             "sortOrder": row.sort_order,
             "createdAt": row.created_at,
             "updatedAt": row.updated_at,
@@ -126,6 +127,7 @@ def _apply(row: Project, data: ProjectIn) -> None:
     row.repositories = data.repositories
     row.featured = data.featured
     row.published = data.published
+    row.archived = data.archived
 
 
 async def _flush(*slugs: str) -> None:
@@ -225,3 +227,11 @@ async def public_get(db: AsyncSession, slug: str) -> dict[str, Any] | None:
         key("project", slug), 3600, ["projects", f"project:{slug}"], load
     )
     return result
+
+
+async def preview_list(db: AsyncSession) -> list[dict[str, Any]]:
+    """Every project that can be rendered, drafts included, archived ones not."""
+    rows = await db.scalars(
+        select(Project).where(Project.archived.is_(False)).order_by(Project.sort_order, Project.id)
+    )
+    return [p for p in (to_public(r) for r in rows) if p is not None]

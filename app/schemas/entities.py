@@ -86,9 +86,14 @@ class ProjectIn(CamelModel):
     repositories: list[dict[str, Any]] = []
     featured: bool = Field(default=True, description="Show in Selected Work on the home page.")
     published: bool = Field(default=False, description="Visible on the public site.")
+    archived: bool = Field(
+        default=False, description="Put away. Archiving also takes the project off the site."
+    )
 
     @model_validator(mode="after")
     def _publishable(self) -> Self:
+        if self.archived:
+            self.published = False
         if self.published and self.thumbnail is None:
             raise ValueError("Add a thumbnail before publishing the project.")
         return self
@@ -171,6 +176,14 @@ class PostIn(CamelModel):
     category: Short = ""
     date: date
     excerpt: Line = ""
+    tags: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=40)]],
+        Field(
+            max_length=12,
+            description="Used to suggest related articles.",
+            json_schema_extra=widget("tags"),
+        ),
+    ] = []
     cover: MediaItem | None = Field(
         default=None, json_schema_extra={"mediaSpec": "article.cover"}
     )
@@ -204,6 +217,7 @@ class PostPublic(CamelModel):
     category: str
     date: date
     excerpt: str
+    tags: list[str] = []
     cover: MediaItem
     sections: list[PostSectionPublic]
 

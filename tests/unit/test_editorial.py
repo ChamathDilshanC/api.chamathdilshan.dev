@@ -139,3 +139,38 @@ def test_about_accepts_education_and_videos(signed_in: TestClient) -> None:
     res = signed_in.put(key, json=data)
     assert res.status_code == 200, res.text
     assert published(signed_in, "v2.about")["videos"][0]["kind"] == "video"
+
+
+THUMB = {"url": "https://res.cloudinary.com/demo/image/upload/v1/a.jpg", "alt": ""}
+
+
+def preview_headers(client: TestClient) -> dict[str, str]:
+    return {"X-Preview-Token": client.post("/api/admin/preview-token").json()["token"]}
+
+
+def test_archiving_takes_a_project_off_the_site(signed_in: TestClient) -> None:
+    body = {"title": "Kept", "thumbnail": THUMB, "published": True}
+    created = signed_in.post("/api/admin/projects", json=body).json()
+    res = signed_in.put(f"/api/admin/projects/{created['id']}", json={**body, "archived": True})
+    assert res.status_code == 200, res.text
+    assert (res.json()["archived"], res.json()["published"]) == (True, False)
+    assert "kept" not in [p["slug"] for p in signed_in.get("/api/projects").json()]
+    drafts = signed_in.get("/api/preview/projects", headers=preview_headers(signed_in)).json()
+    assert "kept" not in [p["slug"] for p in drafts]
+
+
+def test_drafts_with_tags_are_visible_only_in_preview(signed_in: TestClient) -> None:
+    body = {"title": "Unfinished", "date": "2026-01-02", "cover": {"kind": "image", **THUMB},
+            "tags": ["api", " api ", "design"]}
+    created = signed_in.post("/api/admin/posts", json=body)
+    assert created.status_code == 201, created.text
+    assert created.json()["tags"] == ["api", "design"]
+    assert "unfinished" not in [p["slug"] for p in signed_in.get("/api/posts").json()]
+    drafts = signed_in.get("/api/preview/posts", headers=preview_headers(signed_in)).json()
+    assert next(p for p in drafts if p["slug"] == "unfinished")["tags"] == ["api", "design"]
+
+
+def test_draft_lists_need_a_preview_pass(client: TestClient) -> None:
+    for path in ("/api/preview/projects", "/api/preview/posts"):
+        assert client.get(path).status_code == 401
+        assert client.get(path, headers={"X-Preview-Token": "forged"}).status_code == 401
