@@ -61,7 +61,10 @@ def _apply(row: Post, data: PostIn) -> None:
 
 async def _flush(*slugs: str) -> None:
     tags = ["blog", *(f"post:{s}" for s in slugs)]
-    paths = ["/", "/about", "/blog", *(f"/blog/{s}" for s in slugs)]
+    paths = [
+        "/", "/about", "/blog", "/thoughts",
+        *(f"/blog/{s}" for s in slugs), *(f"/thoughts/{s}" for s in slugs),
+    ]
     await flush_content(tags=tags, paths=paths)
 
 

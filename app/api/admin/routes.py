@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.http_cache import no_store
 from app.integrations.cloudinary import CloudinaryError
 from app.integrations.github import GitHubError
+from app.media_specs import MEDIA_SPECS, MediaSpecOut, spec_out
 from app.models import Media, Post, Project, ProjectStudioDraft, Skill
 from app.schemas.common import CamelModel
 from app.schemas.entities import (
@@ -493,7 +494,13 @@ async def reorder_skills(data: ReorderIn, admin: CurrentAdmin, db: DB) -> Any:
 @router.post("/media/sign", response_model=MediaSignature)
 async def sign_upload(data: MediaSignIn | None = None) -> Any:
     """Short-lived signature for one direct browser → Cloudinary upload."""
-    return media.signature(data.folder if data else None)
+    return media.signature(data.folder, data.spec) if data else media.signature()
+
+
+@router.get("/media/specs", response_model=list[MediaSpecOut])
+async def media_requirements() -> Any:
+    """The requirements shown beside every upload field."""
+    return [spec_out(spec) for spec in MEDIA_SPECS.values()]
 
 
 @router.post("/media", response_model=MediaOut, status_code=status.HTTP_201_CREATED)

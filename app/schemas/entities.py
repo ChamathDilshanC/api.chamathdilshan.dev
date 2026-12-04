@@ -403,12 +403,16 @@ class MediaSignature(CamelModel):
     folder: str
     signature: str
     upload_url: str
+    # Signed: the browser must send it with the upload when present.
+    allowed_formats: str | None = None
 
 
 class MediaSignIn(CamelModel):
     """Optional path below the configured Cloudinary root folder."""
 
     folder: Annotated[str | None, Field(max_length=120)] = None
+    # A media requirements key; it decides the folder and the allowed formats.
+    spec: Annotated[str | None, Field(max_length=60)] = None
 
 
 class MediaRegister(CamelModel):
@@ -426,6 +430,8 @@ class MediaRegister(CamelModel):
     duration: float | None = None
     original_filename: Annotated[str, Field(max_length=300)] = ""
     alt: Line = ""
+    # The media requirements key the upload is for, if it fills a particular slot.
+    spec: Annotated[str | None, Field(max_length=60)] = None
 
 
 class MediaUpdate(CamelModel):
@@ -446,6 +452,8 @@ class MediaOut(CamelModel):
     alt: str
     original_filename: str
     created_at: datetime
+    # Advice from the requirements check, filled in right after an upload.
+    warnings: list[str] = []
 
 
 class MediaOrganizeOut(CamelModel):
@@ -498,3 +506,5 @@ class RevisionOut(CamelModel):
 class MediaUsage(CamelModel):
     where: str
     label: str
+    # published: live now; draft: awaiting publish; history: only an old version.
+    state: Literal["published", "draft", "history"] = "published"

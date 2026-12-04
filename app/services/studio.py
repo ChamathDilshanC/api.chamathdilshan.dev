@@ -1004,7 +1004,7 @@ async def create_project(db: AsyncSession, data: CreateProjectFromDraftIn) -> Pr
     await db.refresh(row)
     await flush_content(
         tags=["projects", f"project:{row.slug}"],
-        paths=["/", "/projects", f"/projects/{row.slug}"],
+        paths=["/", "/projects", "/work", f"/projects/{row.slug}", f"/work/{row.slug}"],
     )
     return row
 

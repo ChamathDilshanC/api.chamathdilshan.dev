@@ -130,7 +130,10 @@ def _apply(row: Project, data: ProjectIn) -> None:
 
 async def _flush(*slugs: str) -> None:
     tags = ["projects", *(f"project:{s}" for s in slugs)]
-    paths = ["/", "/projects", *(f"/projects/{s}" for s in slugs)]
+    paths = [
+        "/", "/projects", "/work",
+        *(f"/projects/{s}" for s in slugs), *(f"/work/{s}" for s in slugs),
+    ]
     await flush_content(tags=tags, paths=paths)
 
 
