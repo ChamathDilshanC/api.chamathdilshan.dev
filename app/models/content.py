@@ -184,3 +184,26 @@ class Media(Base):
     alt: Mapped[str] = mapped_column(String(300), default="")
     original_filename: Mapped[str] = mapped_column(String(300), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class SectionDraft(Base):
+    """Unpublished changes to one section. Never served by the public API."""
+
+    __tablename__ = "section_drafts"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class SectionRevision(Base):
+    """A published version of a section, kept so it can be restored."""
+
+    __tablename__ = "section_revisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(64), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    # Who published it (the signed-in owner's address), as in the audit log.
+    actor: Mapped[str] = mapped_column(String(320), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

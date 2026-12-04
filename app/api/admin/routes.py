@@ -31,6 +31,7 @@ from app.schemas.entities import (
     ProjectIn,
     ProjectOut,
     ReorderIn,
+    RevisionOut,
     SectionDetail,
     SectionSummary,
     SkillIn,
@@ -44,7 +45,9 @@ from app.schemas.studio import (
     StudioDraftOut,
     UpdateDraftIn,
 )
+from app.security import preview
 from app.security.deps import DB, CurrentAdmin, require_admin, require_trusted_origin
+from app.security.preview import PreviewToken
 from app.services import (
     audit,
     documents,
@@ -251,14 +254,72 @@ async def save_section(
     key: str, admin: CurrentAdmin, db: DB, data: Annotated[dict[str, Any], Body()]
 ) -> Any:
     try:
-        result = await sections.save_section(db, key, data)
+        result = await sections.save_section(db, key, data, actor=admin.email)
     except ValidationError as exc:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=exc.errors(include_url=False, include_context=False, include_input=False),
-        ) from exc
+        raise _invalid(exc) from exc
     await audit.record(db, "section.update", actor=admin.email, target=key, ip=admin.ip)
     return result
+
+
+def _invalid(exc: ValidationError) -> HTTPException:
+    return HTTPException(
+        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail=exc.errors(include_url=False, include_context=False, include_input=False),
+    )
+
+
+@router.put("/sections/{key}/draft", response_model=SectionDetail)
+async def save_section_draft(
+    key: str, admin: CurrentAdmin, db: DB, data: Annotated[dict[str, Any], Body()]
+) -> Any:
+    try:
+        result = await sections.save_draft(db, key, data)
+    except ValidationError as exc:
+        raise _invalid(exc) from exc
+    await audit.record(db, "section.draft", actor=admin.email, target=key, ip=admin.ip)
+    return result
+
+
+@router.delete("/sections/{key}/draft", response_model=SectionDetail)
+async def discard_section_draft(key: str, admin: CurrentAdmin, db: DB) -> Any:
+    result = await sections.discard_draft(db, key)
+    await audit.record(db, "section.draft-discard", actor=admin.email, target=key, ip=admin.ip)
+    return result
+
+
+@router.post("/sections/{key}/publish", response_model=SectionDetail)
+async def publish_section(key: str, admin: CurrentAdmin, db: DB) -> Any:
+    try:
+        result = await sections.publish_draft(db, key, admin.email)
+    except ValidationError as exc:
+        raise _invalid(exc) from exc
+    await audit.record(db, "section.publish", actor=admin.email, target=key, ip=admin.ip)
+    return result
+
+
+@router.get("/sections/{key}/revisions", response_model=list[RevisionOut])
+async def section_revisions(key: str, db: DB) -> Any:
+    return await sections.revisions(db, key)
+
+
+@router.post("/sections/{key}/revisions/{revision_id}/restore", response_model=SectionDetail)
+async def restore_section_revision(
+    key: str, revision_id: int, admin: CurrentAdmin, db: DB
+) -> Any:
+    try:
+        result = await sections.restore_revision(db, key, revision_id)
+    except ValidationError as exc:
+        raise _invalid(exc) from exc
+    await audit.record(
+        db, "section.restore", actor=admin.email, target=f"{key}#{revision_id}", ip=admin.ip
+    )
+    return result
+
+
+@router.post("/preview-token", response_model=PreviewToken)
+async def preview_token(admin: CurrentAdmin) -> PreviewToken:
+    """A short-lived pass that lets the site render drafts for this session only."""
+    return preview.issue(admin.session)
 
 
 # --- projects -----------------------------------------------------------------

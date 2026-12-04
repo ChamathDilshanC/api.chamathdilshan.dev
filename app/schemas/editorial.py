@@ -1,0 +1,376 @@
+"""
+@file editorial.py
+@description Editable sections of the editorial (v2) public site. Each model mirrors
+a content contract in the frontend (content/contracts/index.ts), so the admin edits
+exactly what the pages render. Keys start with `v2.` and sit beside the original
+sections, which the current production site keeps using.
+
+@author ChamathDilshanC
+@created 2026-12-04
+@lastModified 2026-12-04
+"""
+
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from app.schemas.common import (
+    CamelModel,
+    Copy,
+    ExternalUrl,
+    Href,
+    Line,
+    LongCopy,
+    MediaUrl,
+    Short,
+    widget,
+)
+
+ACCENT = "Wrap words in [[double brackets]] to colour them lime."
+
+
+class FocalImage(CamelModel):
+    """An image with alt text and an optional focal point for cropping."""
+
+    url: MediaUrl
+    alt: Annotated[str, Field(max_length=300, description="Leave empty if purely decorative.")] = ""
+    focal_x: Annotated[float, Field(ge=0, le=100)] | None = None
+    focal_y: Annotated[float, Field(ge=0, le=100)] | None = None
+
+
+def _slot(spec: str) -> dict[str, object]:
+    """Form hint: render the image picker bound to a media requirements entry."""
+    return widget("slot-image", mediaSpec=spec)
+
+
+Two = Annotated[list[Short], Field(min_length=2, max_length=2, description="Exactly 2 lines.")]
+Three = Annotated[list[Short], Field(min_length=3, max_length=3, description="Exactly 3 lines.")]
+Phrases = Annotated[list[Short], Field(max_length=20)]
+ProjectRef = Annotated[str, Field(max_length=80, json_schema_extra=widget("project-ref"))]
+
+
+class Labeled(CamelModel):
+    label: Short
+    text: Copy
+
+
+class Titled(CamelModel):
+    title: Short
+    body: Copy
+
+
+# --- global -------------------------------------------------------------------
+
+
+class Social(CamelModel):
+    network: Literal["github", "linkedin", "email", "website", "x", "instagram", "youtube", "vimeo"]
+    label: Short
+    href: Href
+
+
+class Portraits(CamelModel):
+    hero: Annotated[FocalImage, Field(json_schema_extra=_slot("profile.hero"))]
+    about: Annotated[FocalImage, Field(json_schema_extra=_slot("profile.about"))]
+    quote: Annotated[FocalImage, Field(json_schema_extra=_slot("profile.quote"))]
+    contact: Annotated[FocalImage, Field(json_schema_extra=_slot("profile.contact"))]
+    avatar: Annotated[FocalImage, Field(json_schema_extra=_slot("profile.avatar"))]
+
+
+class Brand(CamelModel):
+    logo: Annotated[FocalImage | None, Field(json_schema_extra=_slot("brand.logo"))] = None
+    signature: Annotated[
+        FocalImage | None, Field(json_schema_extra=_slot("brand.signature"))
+    ] = None
+
+
+class Profile(CamelModel):
+    name: Short
+    wordmark: Short = Field(description="Lower-case wordmark used when no logo is set.")
+    hero_letters: Three = Field(description="The giant hero word split into three rows.")
+    role: Short
+    monogram: Annotated[str, Field(max_length=6)]
+    location: Short
+    availability: Short
+    email: Annotated[str, Field(max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+    summary: Line
+    socials: Annotated[list[Social], Field(max_length=12)]
+    portraits: Portraits
+    brand: Brand = Brand()
+
+
+class NavLink(CamelModel):
+    label: Short
+    href: Href
+
+
+class PrimaryLink(NavLink):
+    key: Literal["home", "work", "about", "thoughts", "contact"]
+
+
+class EditorialNavigation(CamelModel):
+    primary: Annotated[list[PrimaryLink], Field(max_length=8)]
+    secondary: Annotated[list[NavLink], Field(max_length=8)]
+
+
+# --- home ---------------------------------------------------------------------
+
+
+class Phase(CamelModel):
+    number: Annotated[str, Field(max_length=6)]
+    label: Annotated[str, Field(max_length=24)]
+
+
+class HeroCopy(CamelModel):
+    slogan: Three
+    phases: Annotated[list[Phase], Field(min_length=1, max_length=4)]
+    index_label: Annotated[str, Field(max_length=20)]
+    year: Annotated[str, Field(max_length=10)]
+    disciplines: Annotated[list[Short], Field(max_length=8)]
+
+
+class Statement(CamelModel):
+    image: Annotated[FocalImage, Field(json_schema_extra=_slot("home.statement"))]
+    lead: Line
+    continuation: Copy
+    callout: Short
+    body: Copy
+
+
+class Gallery(CamelModel):
+    project_slugs: Annotated[list[ProjectRef], Field(max_length=6, title="Projects, in order")]
+
+
+class Principles(CamelModel):
+    image: Annotated[FocalImage, Field(json_schema_extra=_slot("home.principles"))]
+    eyebrow: Two
+    tag: Short
+    title: Three
+    panel_title: Three
+    cards: Annotated[list[Labeled], Field(max_length=4)]
+    panel_image: Annotated[FocalImage, Field(json_schema_extra=_slot("home.principles-panel"))]
+    panel_statement: Copy
+
+
+class Settle(CamelModel):
+    image: Annotated[FocalImage, Field(json_schema_extra=_slot("home.settle"))]
+    tag: Short
+    title: Two
+    subline: Two
+    source: Short
+    modules: Annotated[list[Labeled], Field(max_length=6)]
+
+
+class SelectedWork(CamelModel):
+    title: Two
+    label: Two
+    statement: Two
+    body: Copy
+    project_slugs: Annotated[list[ProjectRef], Field(max_length=6, title="Projects, in order")]
+
+
+class Archive(CamelModel):
+    word: Short
+    statement: Two
+    storage_label: Short
+    storage_aside: Short
+
+
+class Discipline(CamelModel):
+    index: Annotated[str, Field(max_length=6)]
+    title: Short
+    description: Annotated[Copy, Field(description=ACCENT)]
+
+
+class Disciplines(CamelModel):
+    items: Annotated[list[Discipline], Field(max_length=8)]
+
+
+class Unknown(CamelModel):
+    image: Annotated[FocalImage, Field(json_schema_extra=_slot("home.unknown"))]
+    keywords: Phrases
+    image_statement: Three
+    title_top: Short
+    title_bottom: Short
+    intro: Copy
+    mono: Copy
+    second_image: Annotated[FocalImage, Field(json_schema_extra=_slot("home.unknown-detail"))]
+    closing_statement: Two
+    closing_mono: Two
+    closing_image_statement: Two
+
+
+class EmblemSide(CamelModel):
+    body: Copy
+    emphasis: Line
+
+
+class Emblem(CamelModel):
+    ring: Line = Field(description="Text running around the circular emblem.")
+    left: EmblemSide
+    right: EmblemSide
+    word: Short
+    caption: Short
+
+
+class Pillars(CamelModel):
+    items: Annotated[list[Titled], Field(max_length=4)]
+
+
+class Quote(CamelModel):
+    text: Copy
+    attribution: Short
+
+
+class Spotlight(CamelModel):
+    project_slug: ProjectRef
+    label: Two
+    heading: Two
+    code: Annotated[str, Field(max_length=12)]
+
+
+class Maxim(CamelModel):
+    text: Line
+    attribution: Short
+
+
+class Practice(CamelModel):
+    lead: Line
+    dim: Line
+    note: Line
+
+
+class HomeAboutBlock(CamelModel):
+    greeting: Annotated[str, Field(max_length=10)]
+    tagline: Line
+    statement: Copy
+    maxim: Maxim
+    practice: Practice
+    services: Annotated[list[Short], Field(max_length=12)]
+
+
+# --- pages --------------------------------------------------------------------
+
+
+class ProcessStep(CamelModel):
+    number: Annotated[str, Field(max_length=6)]
+    title: Short
+    body: Copy
+    included: Annotated[list[Line], Field(max_length=10)]
+
+
+class Tool(CamelModel):
+    name: Short
+    role: Short
+
+
+class AboutContent(CamelModel):
+    intro: Copy
+    principles: Annotated[list[Labeled], Field(max_length=6)]
+    process: Annotated[list[ProcessStep], Field(max_length=8)]
+    toolbox: Annotated[list[Tool], Field(max_length=20)]
+
+
+class PageMeta(CamelModel):
+    """Search and social text for one page."""
+
+    title: Annotated[str, Field(max_length=70, description="Aim for 60 characters or fewer.")]
+    description: Annotated[
+        str, Field(max_length=200, description="Aim for 120–160 characters.")
+    ]
+
+
+class ContactCopy(CamelModel):
+    meta: PageMeta
+    heading: Short
+    statement: Line
+    socials_label: Short
+    intro: Copy = Field(description="Your email address is appended to this sentence.")
+
+
+class ListCopy(CamelModel):
+    meta: PageMeta
+    heading: Short
+    kicker: Short = ""
+    statement: Two | None = None
+
+
+class Seo(CamelModel):
+    site_name: Short
+    default_title: Annotated[str, Field(max_length=70)]
+    default_description: Annotated[str, Field(max_length=200)]
+    social_image: Annotated[FocalImage | None, Field(json_schema_extra=_slot("seo.social"))] = None
+    home: PageMeta
+    about: PageMeta
+
+
+class LegalSection(CamelModel):
+    title: Short
+    paragraphs: Annotated[list[Copy], Field(max_length=20)]
+    bullets: Annotated[list[Line], Field(max_length=20)] = []
+
+
+class Legal(CamelModel):
+    title: Short
+    intro: LongCopy
+    updated_at: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD")]
+    sections: Annotated[list[LegalSection], Field(max_length=30)]
+
+
+class Credits(CamelModel):
+    """Third-party credits that must stay visible, shown in the footer."""
+
+    label: Short = ""
+    href: ExternalUrl | None = None
+
+
+# --- registry -----------------------------------------------------------------
+
+# (key, title, group, description, model)
+EDITORIAL_SECTIONS: tuple[tuple[str, str, str, str, type[CamelModel]], ...] = (
+    ("v2.profile", "Profile & branding", "New site · Global",
+     "Name, role, contact details, social links, portraits, logo and signature.", Profile),
+    ("v2.navigation", "Navigation", "New site · Global",
+     "Header and footer links.", EditorialNavigation),
+    ("v2.seo", "SEO defaults", "New site · Global",
+     "Site-wide titles, descriptions and the social sharing image.", Seo),
+    ("v2.home.hero", "Hero", "New site · Home",
+     "First screen: slogan, phases and discipline list.", HeroCopy),
+    ("v2.home.statement", "Opening statement", "New site · Home",
+     "Image and statement under the hero.", Statement),
+    ("v2.home.gallery", "Floating gallery", "New site · Home",
+     "Projects shown as floating frames.", Gallery),
+    ("v2.home.principles", "Principles", "New site · Home",
+     "Split screen with principle cards.", Principles),
+    ("v2.home.settle", "Engineering phase", "New site · Home",
+     "Full-width band with process modules.", Settle),
+    ("v2.home.selected-work", "Selected work", "New site · Home",
+     "Lime section featuring chosen projects.", SelectedWork),
+    ("v2.home.archive", "Archive", "New site · Home",
+     "Giant word and archive statement.", Archive),
+    ("v2.home.disciplines", "Disciplines", "New site · Home",
+     "Numbered list of what you do.", Disciplines),
+    ("v2.home.unknown", "Debugging the unknown", "New site · Home",
+     "Two-image split with statements.", Unknown),
+    ("v2.home.emblem", "Emblem", "New site · Home",
+     "Circular emblem with two columns.", Emblem),
+    ("v2.home.pillars", "Pillars", "New site · Home",
+     "Frontend, backend and cloud columns.", Pillars),
+    ("v2.home.quote", "Quote", "New site · Home",
+     "Lime quote block.", Quote),
+    ("v2.home.spotlight", "Spotlight", "New site · Home",
+     "One featured case study.", Spotlight),
+    ("v2.home.about", "About block", "New site · Home",
+     "Greeting, statement, maxim and services.", HomeAboutBlock),
+    ("v2.about", "About page", "New site · Pages",
+     "Introduction, principles, process and toolbox.", AboutContent),
+    ("v2.page.work", "Work page", "New site · Pages",
+     "Heading and search text for /work.", ListCopy),
+    ("v2.page.thoughts", "Thoughts page", "New site · Pages",
+     "Heading, statement and search text for /thoughts.", ListCopy),
+    ("v2.page.contact", "Contact page", "New site · Pages",
+     "Heading, statement and introduction on /contact.", ContactCopy),
+    ("v2.legal.privacy", "Privacy policy", "New site · Legal",
+     "Review carefully before publishing.", Legal),
+    ("v2.legal.terms", "Terms of use", "New site · Legal",
+     "Review carefully before publishing.", Legal),
+)

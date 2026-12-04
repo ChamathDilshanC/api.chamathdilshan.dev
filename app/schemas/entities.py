@@ -35,11 +35,13 @@ class ProjectIn(CamelModel):
         default=None,
         title="Thumbnail",
         description="Card image used on the home page, the projects grid and testimonials.",
+        json_schema_extra={"mediaSpec": "project.cover"},
     )
     hero: MediaItem | None = Field(
         default=None,
         title="Hero media",
         description="Image or video behind the case-study title. Falls back to the thumbnail.",
+        json_schema_extra={"mediaSpec": "project.cover"},
     )
     intro: Copy = Field(default="", description="The large statement under “The Project”.")
     discover: Copy = ""
@@ -50,7 +52,7 @@ class ProjectIn(CamelModel):
         Field(
             max_length=40,
             description="Images and videos shown down the case study, in this order.",
-            json_schema_extra=widget("gallery"),
+            json_schema_extra=widget("gallery", mediaSpec="project.gallery"),
         ),
     ] = []
     tech: Annotated[
@@ -140,11 +142,19 @@ class PostSectionIn(CamelModel):
     ] = []
     images: Annotated[
         list[ImageRef],
-        Field(max_length=2, description="One full-width image or two side by side."),
+        Field(
+            max_length=2,
+            description="One full-width image or two side by side.",
+            json_schema_extra={"mediaSpec": "article.inline"},
+        ),
     ] = []
     videos: Annotated[
         list[MediaItem],
-        Field(max_length=2, description="Videos shown after the section images."),
+        Field(
+            max_length=2,
+            description="Videos shown after the section images.",
+            json_schema_extra={"mediaSpec": "video.landscape"},
+        ),
     ] = []
 
     @field_validator("videos")
@@ -161,7 +171,9 @@ class PostIn(CamelModel):
     category: Short = ""
     date: date
     excerpt: Line = ""
-    cover: MediaItem | None = None
+    cover: MediaItem | None = Field(
+        default=None, json_schema_extra={"mediaSpec": "article.cover"}
+    )
     sections: Annotated[list[PostSectionIn], Field(max_length=40)] = []
     published: bool = False
 
@@ -465,11 +477,22 @@ class SectionSummary(CamelModel):
     group: str
     description: str
     updated_at: datetime | None
+    has_draft: bool = False
 
 
 class SectionDetail(SectionSummary):
     data: dict[str, object]
     schema_: dict[str, object] = Field(alias="schema")
+    # Unpublished changes, if any. `data` is always what visitors see.
+    draft: dict[str, object] | None = None
+    draft_updated_at: datetime | None = None
+
+
+class RevisionOut(CamelModel):
+    id: int
+    created_at: datetime
+    actor: str
+    data: dict[str, object]
 
 
 class MediaUsage(CamelModel):

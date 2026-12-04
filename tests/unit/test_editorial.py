@@ -1,0 +1,125 @@
+"""Editorial (v2) sections: defaults, drafts, publishing, revisions, preview and media rules."""
+
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+from app.media_specs import MEDIA_SPECS, MediaFacts, check_media
+from app.schemas.sections import SECTIONS
+from app.services.sections import default_section
+
+QUOTE = "/api/admin/sections/v2.home.quote"
+
+
+def published(client: TestClient, key: str) -> Any:
+    return client.get("/api/content").json()["sections"][key]
+
+
+def test_every_editorial_section_has_valid_defaults() -> None:
+    keys = [key for key in SECTIONS if key.startswith("v2.")]
+    assert len(keys) == 23
+    for key in keys:
+        SECTIONS[key].model.model_validate(default_section(key))
+
+
+def test_every_media_slot_in_a_schema_exists_in_the_registry() -> None:
+    def slots(node: object) -> list[str]:
+        if isinstance(node, dict):
+            own = [node["mediaSpec"]] if "mediaSpec" in node else []
+            return own + [s for value in node.values() for s in slots(value)]
+        if isinstance(node, list):
+            return [s for value in node for s in slots(value)]
+        return []
+
+    found = {s for spec in SECTIONS.values() for s in slots(spec.model.model_json_schema())}
+    assert found, "editorial sections should declare media slots"
+    assert found <= set(MEDIA_SPECS)
+
+
+def test_a_draft_is_not_public_until_published(signed_in: TestClient) -> None:
+    original = published(signed_in, "v2.home.quote")
+    saved = signed_in.put(f"{QUOTE}/draft", json={**original, "attribution": "— Draft"})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["hasDraft"] is True
+    assert saved.json()["draft"]["attribution"] == "— Draft"
+    assert published(signed_in, "v2.home.quote") == original
+
+    done = signed_in.post(f"{QUOTE}/publish")
+    assert done.status_code == 200, done.text
+    assert done.json()["draft"] is None
+    assert published(signed_in, "v2.home.quote")["attribution"] == "— Draft"
+
+
+def test_publishing_without_a_draft_is_a_conflict(signed_in: TestClient) -> None:
+    assert signed_in.post(f"{QUOTE}/publish").status_code == 409
+
+
+def test_invalid_drafts_are_rejected(signed_in: TestClient) -> None:
+    data = published(signed_in, "v2.home.hero")
+    res = signed_in.put("/api/admin/sections/v2.home.hero/draft",
+                        json={**data, "slogan": ["only one line"]})
+    assert res.status_code == 422
+
+
+def test_discard_removes_the_draft(signed_in: TestClient) -> None:
+    data = published(signed_in, "v2.home.quote")
+    signed_in.put(f"{QUOTE}/draft", json={**data, "attribution": "x"})
+    res = signed_in.delete(f"{QUOTE}/draft")
+    assert res.json()["hasDraft"] is False
+
+
+def test_history_keeps_the_defaults_and_restores_into_a_draft(signed_in: TestClient) -> None:
+    original = published(signed_in, "v2.home.quote")
+    signed_in.put(QUOTE, json={**original, "attribution": "— Changed"})
+    history = signed_in.get(f"{QUOTE}/revisions").json()
+    assert [r["data"]["attribution"] for r in history] == ["— Changed", original["attribution"]]
+
+    restored = signed_in.post(f"{QUOTE}/revisions/{history[-1]['id']}/restore")
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["draft"]["attribution"] == original["attribution"]
+    assert published(signed_in, "v2.home.quote")["attribution"] == "— Changed"
+
+
+def test_a_revision_cannot_be_restored_onto_another_section(signed_in: TestClient) -> None:
+    data = published(signed_in, "v2.home.quote")
+    signed_in.put(QUOTE, json=data)
+    revision = signed_in.get(f"{QUOTE}/revisions").json()[0]["id"]
+    res = signed_in.post(f"/api/admin/sections/v2.home.archive/revisions/{revision}/restore")
+    assert res.status_code == 404
+
+
+def test_preview_needs_a_live_owner_session(signed_in: TestClient) -> None:
+    data = published(signed_in, "v2.home.quote")
+    signed_in.put(f"{QUOTE}/draft", json={**data, "attribution": "— Preview"})
+    assert signed_in.get("/api/preview/content").status_code == 401
+    assert signed_in.get("/api/preview/content",
+                         headers={"X-Preview-Token": "forged"}).status_code == 401
+
+    token = signed_in.post("/api/admin/preview-token").json()["token"]
+    shown = signed_in.get("/api/preview/content", headers={"X-Preview-Token": token})
+    assert shown.status_code == 200
+    assert shown.headers["cache-control"] == "private, no-store, max-age=0"
+    assert shown.json()["sections"]["v2.home.quote"]["attribution"] == "— Preview"
+
+    signed_in.post("/api/auth/logout")
+    after = signed_in.get("/api/preview/content", headers={"X-Preview-Token": token})
+    assert after.status_code == 401
+
+
+def test_draft_routes_require_a_session(client: TestClient) -> None:
+    assert client.put(f"{QUOTE}/draft", json={}).status_code == 401
+    assert client.post(f"{QUOTE}/publish").status_code == 401
+    assert client.post("/api/admin/preview-token").status_code == 401
+
+
+def test_media_rules_separate_errors_from_warnings() -> None:
+    spec = MEDIA_SPECS["home.statement"]
+    assert check_media(spec, MediaFacts("image", "jpg", 400_000, 1600, 1600)) .errors == []
+    small = check_media(spec, MediaFacts("image", "jpg", 400_000, 300, 300))
+    assert any("minimum" in e for e in small.errors)
+    wide = check_media(spec, MediaFacts("image", "webp", 400_000, 2400, 1000))
+    assert wide.errors == [] and any("Aspect" in w for w in wide.warnings)
+    assert check_media(spec, MediaFacts("image", "gif", 10, 1600, 1600)).errors
+    assert check_media(spec, MediaFacts("video", "mp4", 10, 1600, 1600)).errors
+    huge = check_media(spec, MediaFacts("image", "png", 40 * 1024 * 1024, 1600, 1600))
+    assert any("limit" in e for e in huge.errors)

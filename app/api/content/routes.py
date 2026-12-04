@@ -3,11 +3,12 @@
 import json
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Path, Request, Response, status
+from fastapi import APIRouter, Header, HTTPException, Path, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from app.core.http_cache import PUBLIC_CONTENT, apply_cache, no_store
 from app.integrations.cloudinary import CloudinaryError
+from app.security import preview
 from app.security.deps import DB
 from app.services import documents, experience, posts, projects, sections, skills
 
@@ -31,6 +32,21 @@ def _cached(request: Request, response: Response, payload: Any) -> Any:
 async def content(request: Request, response: Response, db: DB) -> Any:
     """Every editable section of the site, keyed by section name."""
     return _cached(request, response, await sections.public_content(db))
+
+
+@router.get("/preview/content")
+async def preview_content(
+    response: Response,
+    db: DB,
+    token: Annotated[str | None, Header(alias="X-Preview-Token", max_length=500)] = None,
+) -> Any:
+    """Drafts laid over published content, for a signed-in owner's preview only."""
+    no_store(response)
+    if not await preview.verify(db, token):
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, detail="The preview link has expired."
+        )
+    return await sections.preview_content(db)
 
 
 @router.get("/projects")

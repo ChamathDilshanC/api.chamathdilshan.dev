@@ -9,6 +9,8 @@ from app.models.content import (
     ProjectRepository,
     ProjectStudioDraft,
     Section,
+    SectionDraft,
+    SectionRevision,
     Skill,
 )
 
@@ -23,5 +25,7 @@ __all__ = [
     "ProjectRepository",
     "ProjectStudioDraft",
     "Section",
+    "SectionDraft",
+    "SectionRevision",
     "Skill",
 ]
