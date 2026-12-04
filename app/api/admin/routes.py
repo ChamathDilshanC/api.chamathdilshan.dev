@@ -1,6 +1,7 @@
 """Owner-only content management. Every route requires a live admin session and,
 for writes, a trusted Origin (SECURITY.md §8, §18). Nothing here is cacheable."""
 
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
@@ -21,6 +22,7 @@ from app.models import (
     SectionDraft,
     Skill,
 )
+from app.schemas.analytics import AnalyticsOut
 from app.schemas.common import CamelModel
 from app.schemas.entities import (
     AuditOut,
@@ -66,6 +68,7 @@ from app.security import preview
 from app.security.deps import DB, CurrentAdmin, require_admin, require_trusted_origin
 from app.security.preview import PreviewToken
 from app.services import (
+    analytics,
     audit,
     documents,
     experience,
@@ -135,6 +138,14 @@ async def overview(db: DB) -> dict[str, Any]:
             for r in logs
         ],
     }
+
+
+@router.get("/analytics", response_model=AnalyticsOut)
+async def analytics_report(start: date, end: date, db: DB, compare: bool = False) -> Any:
+    """Aggregated visitor numbers for an inclusive range of at most 366 days."""
+    if end < start or (end - start).days > 365:
+        raise HTTPException(422, detail="Choose a range of 1 to 366 days.")
+    return await analytics.report(db, start, end, compare=compare)
 
 
 @router.get("/audit-logs", response_model=list[AuditOut])

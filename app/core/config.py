@@ -88,6 +88,12 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH_PER_MINUTE: int = 10
     RATE_LIMIT_CONTACT_PER_HOUR: int = 5
     RATE_LIMIT_CHAT_PER_HOUR: int = 20
+    RATE_LIMIT_ANALYTICS_PER_MINUTE: int = 120
+
+    # --- Analytics ---
+    ANALYTICS_RETENTION_DAYS: int = 400
+    # Days are counted where the owner lives (Sri Lanka, UTC+05:30).
+    ANALYTICS_UTC_OFFSET_MINUTES: int = 330
 
     # --- Observability ---
     LOG_LEVEL: str = "info"

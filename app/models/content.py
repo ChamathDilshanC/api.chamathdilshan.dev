@@ -4,7 +4,7 @@ and media."""
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, Float, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, JSONType, UTCDateTime, utcnow
@@ -207,3 +207,29 @@ class SectionRevision(Base):
     # Who published it (the signed-in owner's address), as in the audit log.
     actor: Mapped[str] = mapped_column(String(320), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AnalyticsEvent(Base):
+    """One anonymous visitor event. Holds no address, cookie or personal data."""
+
+    __tablename__ = "analytics_events"
+    __table_args__ = (
+        Index("ix_analytics_events_day_kind", "day", "kind"),
+        Index("ix_analytics_events_visitor_at", "visitor", "at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(12))
+    path: Mapped[str] = mapped_column(String(300))
+    # Keyed hashes that change daily; they cannot be turned back into a person.
+    visitor: Mapped[str] = mapped_column(String(32))
+    session: Mapped[str] = mapped_column(String(32))
+    referrer: Mapped[str] = mapped_column(String(200), default="")
+    source: Mapped[str] = mapped_column(String(60), default="")
+    device: Mapped[str] = mapped_column(String(10), default="")
+    browser: Mapped[str] = mapped_column(String(30), default="")
+    country: Mapped[str] = mapped_column(String(2), default="")
+    target: Mapped[str] = mapped_column(String(300), default="")
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
