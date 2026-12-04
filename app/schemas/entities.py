@@ -35,8 +35,8 @@ class ProjectIn(CamelModel):
     thumbnail: ImageRef | None = Field(
         default=None,
         title="Thumbnail",
-        description="Card image used on the home page, the projects grid and testimonials.",
-        json_schema_extra={"mediaSpec": "project.cover"},
+        description="Card image used on the home page, /work, testimonials and “More projects”.",
+        json_schema_extra={"mediaSpec": "project.thumbnail"},
     )
     hero: MediaItem | None = Field(
         default=None,

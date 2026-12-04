@@ -4,7 +4,7 @@
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 """
 
 import importlib.util
@@ -189,3 +189,76 @@ def test_the_requirements_document_matches_the_registry() -> None:
     spec.loader.exec_module(module)
     written = (root / "docs" / "MEDIA_REQUIREMENTS.md").read_text(encoding="utf-8")
     assert written == module.render(), "run python scripts/media_requirements_doc.py"
+
+
+def video(public_id: str = "chamathdilshan.dev/clip", **extra: Any) -> dict[str, Any]:
+    return upload(
+        public_id,
+        resourceType="video",
+        format="mp4",
+        secureUrl=f"https://res.cloudinary.com/demo/video/upload/v5/{public_id}.mp4",
+        **extra,
+    )
+
+
+@pytest.mark.parametrize(
+    ("spec", "asset", "reason"),
+    [
+        ("project.thumbnail", {"format": "gif", "width": 2000, "height": 2000}, "GIF is not"),
+        ("article.inline", {"width": 300, "height": 300}, "below the minimum"),
+        ("seo.social", {"bytes": 6 * 1024 * 1024, "width": 1200, "height": 630}, "limit is 5 MB"),
+        ("brand.logo", {"format": "jpg", "width": 880, "height": 240}, "JPG is not allowed"),
+    ],
+)
+def test_each_broken_rule_refuses_an_image(
+    signed_in: TestClient, cloudinary_fake: Any, spec: str, asset: dict[str, Any], reason: str
+) -> None:
+    cloudinary_fake.assets["chamathdilshan.dev/shot"] = asset
+    res = signed_in.post("/api/admin/media", json=upload(spec=spec))
+    assert res.status_code == 422, res.text
+    assert reason in res.json()["detail"]["message"]
+
+
+def test_a_different_shape_is_accepted_with_a_cropping_warning(
+    signed_in: TestClient, cloudinary_fake: Any
+) -> None:
+    cloudinary_fake.assets["chamathdilshan.dev/shot"] = {"width": 2560, "height": 1440}
+    res = signed_in.post("/api/admin/media", json=upload(spec="project.thumbnail"))
+    assert res.status_code == 201, res.text
+    assert any("cropped" in warning for warning in res.json()["warnings"])
+
+
+@pytest.mark.parametrize(
+    ("asset", "reason"),
+    [
+        ({"format": "avi", "width": 1920, "height": 1080}, "cannot be uploaded"),
+        ({"format": "mov", "width": 1920, "height": 1080}, "MOV is not allowed"),
+        ({"width": 640, "height": 360}, "below the minimum"),
+        ({"bytes": 120 * 1024 * 1024, "width": 1920, "height": 1080}, "larger than 100 MB"),
+    ],
+)
+def test_invalid_videos_are_refused(
+    signed_in: TestClient, cloudinary_fake: Any, asset: dict[str, Any], reason: str
+) -> None:
+    cloudinary_fake.assets["chamathdilshan.dev/clip"] = asset
+    res = signed_in.post("/api/admin/media", json=video(spec="video.landscape"))
+    assert res.status_code == 422, res.text
+    assert reason in res.json()["detail"]["message"]
+
+
+def test_a_long_video_is_accepted_with_a_warning(
+    signed_in: TestClient, cloudinary_fake: Any
+) -> None:
+    cloudinary_fake.assets["chamathdilshan.dev/clip"] = {
+        "width": 1920, "height": 1080, "duration": 95.0,
+    }
+    res = signed_in.post("/api/admin/media", json=video(spec="video.landscape"))
+    assert res.status_code == 201, res.text
+    assert any("95s" in warning for warning in res.json()["warnings"])
+
+
+def test_an_image_cannot_fill_a_video_slot(signed_in: TestClient, cloudinary_fake: Any) -> None:
+    cloudinary_fake.assets["chamathdilshan.dev/shot"] = {"width": 1920, "height": 1080}
+    res = signed_in.post("/api/admin/media", json=upload(spec="video.landscape"))
+    assert res.status_code == 422
+    assert "accepts video files" in res.json()["detail"]["message"]

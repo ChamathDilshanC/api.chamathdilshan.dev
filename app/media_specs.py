@@ -8,7 +8,7 @@ mandatory rules before an upload is recorded.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 """
 
 from dataclasses import dataclass
@@ -102,23 +102,25 @@ _SPECS: tuple[MediaSpec, ...] = (
         (2000, 2500),
         (1200, 1500),
         (4, 5),
-        _COVER,
+        _COVER + " Desktop shows about 1:1 (top and bottom cropped).",
         "portfolio-v2/home/hero",
         recommended_kb=1200,
         focal_point="Keep the face in the upper third; the default focus is 50% x 18%.",
-        mobile="Phones show the full height and crop the sides to about 9:19.",
+        mobile="Phones show the full height and crop the sides to about 9:19; tablets to "
+        "about 1:2.",
     ),
     _image(
         "profile.about",
         "About portrait",
-        "Portrait beside the “I’m” block and on the About page.",
+        "Portrait beside the “I’m” block on the home page, and the tall panel on the About page.",
         (1600, 1750),
         (840, 920),
         (42, 46),
-        _COVER,
+        _COVER + " The About page panel is about 3:4 on desktop.",
         "portfolio-v2/about",
-        focal_point="Default focus is 50% x 25%.",
-        mobile="Stacks full width on phones.",
+        focal_point="Default focus is 50% x 25% (50% x 20% on the About page).",
+        mobile="The About panel is about 0.6:1 on phones and 0.4:1 on tablets; keep the face "
+        "high and central.",
     ),
     _image(
         "profile.quote",
@@ -203,6 +205,8 @@ _SPECS: tuple[MediaSpec, ...] = (
         _COVER,
         "portfolio-v2/home/sections",
         focal_point="Default focus is 50% x 30%.",
+        mobile="Phones and tablets show a full-height slice of about 9:19 to 2:5; keep the "
+        "subject central.",
     ),
     _image(
         "home.principles-panel",
@@ -213,6 +217,8 @@ _SPECS: tuple[MediaSpec, ...] = (
         (4, 5),
         _COVER,
         "portfolio-v2/home/sections",
+        mobile="Phones and tablets show a full-height slice of about 9:19 to 2:5; keep the "
+        "subject central.",
     ),
     _image(
         "home.settle",
@@ -224,7 +230,7 @@ _SPECS: tuple[MediaSpec, ...] = (
         _COVER,
         "portfolio-v2/home/sections",
         recommended_kb=1200,
-        mobile="Phones crop to the centre.",
+        mobile="Tablets crop it to about 1:1 and phones to about 2:5, from the centre.",
     ),
     _image(
         "home.unknown",
@@ -236,6 +242,8 @@ _SPECS: tuple[MediaSpec, ...] = (
         _COVER,
         "portfolio-v2/home/sections",
         focal_point="Default focus is 50% x 20%.",
+        mobile="Phones and tablets show a full-height slice of about 9:19 to 2:5; keep the "
+        "subject central.",
     ),
     _image(
         "home.unknown-detail",
@@ -250,34 +258,50 @@ _SPECS: tuple[MediaSpec, ...] = (
     ),
     _image(
         "project.cover",
-        "Project cover",
-        "Cover used on /work, the home gallery and the case-study hero.",
+        "Project hero",
+        "Full-screen image behind the case-study title, and the home spotlight.",
         (2560, 1440),
         (1600, 900),
         (16, 9),
-        _COVER,
+        _COVER + " The home spotlight crops it to about 4:5.",
         "portfolio-v2/projects",
         recommended_kb=1200,
-        mobile="Gallery frames crop to portrait; keep the subject central.",
+        mobile="Phones show a full-height slice of about 9:19 from the centre.",
+    ),
+    _image(
+        "project.thumbnail",
+        "Project card image",
+        "Cards on /work, the home gallery and selected work, testimonials and “More projects”.",
+        (2000, 2000),
+        (1000, 1000),
+        (1, 1),
+        "Fills each card and crops the edges: about 1:1 on /work, 2:3 to 9:16 in the home "
+        "gallery, 4:5 in testimonials and 16:9 in “More projects”.",
+        "portfolio-v2/projects",
+        recommended_kb=900,
+        mobile="On phones /work shows it full screen (about 9:19); keep the subject central.",
     ),
     _image(
         "project.gallery",
         "Project gallery image",
-        "Screenshots in the case study, anchored to the top.",
+        "Screenshots in the case study, anchored to the top. The first one also fills the "
+        "home spotlight card.",
         (2400, 1600),
         (1200, 800),
         (3, 2),
-        "Fills a 3:2 frame anchored to the top edge.",
+        "Fills a 3:2 frame anchored to the top edge; the home spotlight card crops the first "
+        "image to 4:5. Videos use the landscape video requirements.",
         "portfolio-v2/projects",
     ),
     _image(
         "article.cover",
         "Article cover",
-        "Article hero and list thumbnails.",
+        "Article hero, the Thoughts list and “More thoughts” rows.",
         (1920, 1080),
         (1280, 720),
         (16, 9),
-        _COVER,
+        _COVER + " The Thoughts list crops it to about 4:3. A video cover uses the landscape "
+        "video requirements.",
         "portfolio-v2/thoughts",
     ),
     _image(
@@ -316,7 +340,7 @@ _SPECS: tuple[MediaSpec, ...] = (
     MediaSpec(
         key="video.landscape",
         label="Landscape showcase video",
-        purpose="Muted, looping footage in article and project media slots.",
+        purpose="Article covers, videos inside articles, About page videos and project media.",
         kinds=("video",),
         formats=VIDEO,
         width=1920,
@@ -325,30 +349,14 @@ _SPECS: tuple[MediaSpec, ...] = (
         min_height=720,
         max_bytes=100 * MB,
         recommended_bytes=12 * MB,
-        crop=_COVER,
+        crop="Covers fill a 16:9 frame and crop the edges. Videos inside an article or on the "
+        "About page are shown whole in a 16:9 player; other shapes get bars.",
         folder="portfolio-v2/videos",
         ratio=(16, 9),
         max_duration=60,
-        video_notes="H.264 MP4 or VP9 WebM. Plays muted and looped; a still frame is "
-        "shown to visitors who prefer reduced motion.",
-    ),
-    MediaSpec(
-        key="video.portrait",
-        label="Portrait showcase video",
-        purpose="Vertical footage for phone-shaped slots.",
-        kinds=("video",),
-        formats=VIDEO,
-        width=1080,
-        height=1920,
-        min_width=720,
-        min_height=1280,
-        max_bytes=100 * MB,
-        recommended_bytes=10 * MB,
-        crop=_COVER,
-        folder="portfolio-v2/videos",
-        ratio=(9, 16),
-        max_duration=60,
-        video_notes="H.264 MP4 or VP9 WebM. Plays muted and looped.",
+        video_notes="Covers play muted and looped, paused on a still frame for visitors who "
+        "prefer reduced motion; other videos play with controls. Cloudinary converts the "
+        "video for each browser, so H.264 MP4 or VP9 WebM at 30 fps is enough.",
     ),
 )
 
