@@ -2,7 +2,9 @@
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.media_specs import MEDIA_SPECS, MediaFacts, check_media
 from app.schemas.sections import SECTIONS
@@ -17,7 +19,7 @@ def published(client: TestClient, key: str) -> Any:
 
 def test_every_editorial_section_has_valid_defaults() -> None:
     keys = [key for key in SECTIONS if key.startswith("v2.")]
-    assert len(keys) == 26
+    assert len(keys) == 27
     for key in keys:
         SECTIONS[key].model.model_validate(default_section(key))
 
@@ -174,3 +176,14 @@ def test_draft_lists_need_a_preview_pass(client: TestClient) -> None:
     for path in ("/api/preview/projects", "/api/preview/posts"):
         assert client.get(path).status_code == 401
         assert client.get(path, headers={"X-Preview-Token": "forged"}).status_code == 401
+
+
+def test_interface_text_defaults_and_rejects_blank_labels() -> None:
+    model = SECTIONS["v2.interface"].model
+    words = model.model_validate({}).model_dump(by_alias=True)
+    assert words["footer"]["backToTop"] == "Back to top"
+    assert words["notFound"]["code"] == "404"
+    # A button with no words would be unusable, so a label cannot be emptied.
+    with pytest.raises(ValidationError):
+        model.model_validate({"footer": {"backToTop": "  "}})
+

@@ -7,7 +7,7 @@ sections, which the current production site keeps using.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 """
 
 from typing import Annotated, Literal
@@ -437,6 +437,160 @@ class Credits(CamelModel):
     href: ExternalUrl | None = None
 
 
+# --- interface text -----------------------------------------------------------
+
+Label = Annotated[str, Field(min_length=1, max_length=80)]
+Sentence = Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class FooterText(CamelModel):
+    """Footer."""
+
+    rights: Label = "All work, all rights."
+    back_to_top: Label = "Back to top"
+
+
+class AssistantText(CamelModel):
+    """Assistant buttons."""
+
+    launcher: Label = "Ask me"
+    close: Label = "Close"
+    question_label: Label = "Your question"
+    send: Label = "Ask"
+    stop: Label = "Stop"
+    retry: Label = "Try again"
+    thinking: Label = "Thinking…"
+
+
+class HomeText(CamelModel):
+    """Home page labels."""
+
+    socials: Label = "Socials"
+    services: Label = "Things I do"
+    work_link: Label = "View the work"
+    shipped_in: Label = "Shipped in"
+    case_study_link: Label = "Read the case study"
+    technologies: Label = "technologies"
+    phase_prefix: Label = "Phase/"
+    module_prefix: Label = "Mod —"
+
+
+class AboutText(CamelModel):
+    """About page headings."""
+
+    title: Label = "About"
+    principles: Label = "How I"
+    principles_accent: Label = "work"
+    process: Label = "Process"
+    step: Label = "Step —"
+    experience: Label = "Experience"
+    range_joiner: Label = "to"
+    present: Label = "Present"
+    view_document: Label = "View —"
+    education: Label = "Education"
+    recognition: Label = "Recognition"
+    videos: Label = "Videos"
+    skills: Label = "Skills & tools"
+    toolbox: Label = "Toolbox"
+    contact_link: Label = "Start a conversation"
+
+
+class ProjectText(CamelModel):
+    """Work list and project pages."""
+
+    overview: Label = "Project"
+    explore_first: Label = "Explore the"
+    explore_second: Label = "full experience"
+    live_link: Label = "Live project"
+    demo_link: Label = "Watch the demo"
+    source_link: Label = "View the source"
+    index: Label = "Indx"
+    released: Label = "Released"
+    type_of_work: Label = "Type of work"
+    built_with: Label = "Built with"
+    source: Label = "Source"
+    open_source: Label = "Open source on GitHub"
+    private_source: Label = "Private repository"
+    introduction: Label = "Introduction"
+    audience: Label = "Audience"
+    challenge: Label = "Challenge"
+    solution: Label = "Solution"
+    results: Label = "Results"
+    architecture: Label = "Architecture"
+    architecture_heading: Label = "How it fits together"
+    part: Label = "Part —"
+    achievements: Label = "Achievements"
+    features: Label = "What it does"
+    stack: Label = "Stack"
+    technologies: Label = "Technologies"
+    gallery: Label = "Gallery"
+    more: Label = "More projects"
+
+
+class ArticleText(CamelModel):
+    """Article list and article pages."""
+
+    by: Label = "By"
+    min_read: Label = "min read"
+    written_by: Label = "Written by"
+    reading_time: Label = "Reading time"
+    minute: Label = "minute"
+    minutes: Label = "minutes"
+    tags: Label = "Tags"
+    previous: Label = "Previous"
+    next: Label = "Next"
+    neighbour_by: Label = "by"
+    more: Label = "More thoughts"
+
+
+class ContactText(CamelModel):
+    """Contact form."""
+
+    first_name: Label = "First name"
+    last_name: Label = "Last name"
+    email: Label = "Your email"
+    message: Sentence = "Message"
+    topic: Label = "Topic"
+    topic_placeholder: Label = "Choose a topic"
+    submit: Label = "Send message"
+    sending: Label = "Sending…"
+    success: Sentence = "Thank you. Your message has been sent."
+    privacy_note: Sentence = "Your message is emailed to me and used only to reply. See the"
+    privacy_link: Label = "Privacy Policy"
+
+
+class LegalText(CamelModel):
+    """Legal pages."""
+
+    updated: Label = "Updated:"
+
+
+class NotFoundText(CamelModel):
+    """Page not found (404)."""
+
+    page_title: Label = "Page not found"
+    heading: Label = "Expected 200"
+    heading_second: Label = "Got"
+    code: Label = "404"
+    message: Sentence = "This route was never deployed. Let’s get you back on the main branch."
+    link: Label = "Take me home"
+
+
+class InterfaceCopy(CamelModel):
+    """Fixed words of the page templates: labels, headings and buttons."""
+
+    footer: FooterText = Field(default_factory=FooterText, title="Footer")
+    assistant: AssistantText = Field(default_factory=AssistantText, title="Assistant buttons")
+    home: HomeText = Field(default_factory=HomeText, title="Home page labels")
+    about: AboutText = Field(default_factory=AboutText, title="About page headings")
+    project: ProjectText = Field(default_factory=ProjectText, title="Work list and project pages")
+    article: ArticleText = Field(
+        default_factory=ArticleText, title="Article list and article pages"
+    )
+    contact: ContactText = Field(default_factory=ContactText, title="Contact form")
+    legal: LegalText = Field(default_factory=LegalText, title="Legal pages")
+    not_found: NotFoundText = Field(default_factory=NotFoundText, title="Page not found (404)")
+
 # --- registry -----------------------------------------------------------------
 
 # (key, title, group, description, model)
@@ -449,6 +603,8 @@ EDITORIAL_SECTIONS: tuple[tuple[str, str, str, str, type[CamelModel]], ...] = (
      "Site-wide titles, descriptions and the social sharing image.", Seo),
     ("v2.chat", "AI assistant", "New site · Global",
      "Visibility and wording of the portfolio assistant.", ChatSettings),
+    ("v2.interface", "Interface text", "New site · Global",
+     "Labels, headings and buttons built into the page layouts.", InterfaceCopy),
     ("v2.home.layout", "Home layout", "New site · Home",
      "Order and visibility of the home page blocks.", HomeLayout),
     ("v2.home.hero", "Hero", "New site · Home",

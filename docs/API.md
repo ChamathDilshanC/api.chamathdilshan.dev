@@ -21,6 +21,10 @@ Existing routes keep their behaviour. New response fields are additions.
 | `GET /api/admin/sections/{key}/revisions` | Published versions, newest first (30 kept) |
 | `POST /api/admin/sections/{key}/revisions/{id}/restore` | Copy a version into the draft |
 
+`v2.interface` holds the words built into the page layouts (labels, headings, buttons,
+the contact form and the 404 page). It needs no migration: until it is saved, the API
+serves the defaults from `app/seed/v2.json`. Labels cannot be saved empty.
+
 ## Preview
 
 | Method and path | Does |
