@@ -31,6 +31,23 @@ MIGRATION_DATABASE_URL=postgresql+asyncpg://itest@127.0.0.1:55432/cms_migrate   
 
 Without `MIGRATION_DATABASE_URL` the migration test is skipped, never passed.
 
+## Real integrations (2026-12-05)
+
+"Blocked" means it was not run, so it has not passed.
+
+| Area | Result | How |
+|---|---|---|
+| PostgreSQL 18.2 | Passed | Whole suite with `TEST_DATABASE_URL`; the e2e browser suites against an API on PostgreSQL |
+| Alembic `0001`-`0011` | Passed | `test_postgres_migrations.py`: upgrade with content, check, downgrade, upgrade |
+| Analytics collection and aggregation | Passed | Real browser visits to the built site, collected into PostgreSQL and read from the admin report. DNT, GPC, bots and foreign origins are dropped, and no address or user agent is stored |
+| Publishing and revalidation | Passed | A publish calls the site's revalidation endpoint and the page changes |
+| GitHub AI Studio: repository listing and analysis | Passed | Read-only against api.github.com, using GitHub's public sample account and no token |
+| GitHub AI Studio: generation, AI providers and fallback | Blocked | No provider keys for testing. Fallback is covered by unit tests with stand-ins |
+| Cloudinary image and video upload, restore drill, deletion | Blocked | Needs a separate test product environment and its key pair (see `CLOUDINARY.md`) |
+| Google sign-in | Blocked | Needs an OAuth client with a localhost redirect and a test Google account |
+| Email codes and contact delivery | Blocked | Needs a Resend test key and a test inbox. Contact goes through the backend to a stand-in mailer in e2e |
+| Redis cache | Blocked | No Redis here; the suites run with `CACHE_ENABLED=false` |
+
 ## Services
 
 Tests never reach the real Cloudinary account. Frontend: `npm run lint`, `npm run typecheck`,
