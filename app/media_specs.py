@@ -291,6 +291,16 @@ _SPECS: tuple[MediaSpec, ...] = (
         "portfolio-v2/thoughts",
     ),
     _image(
+        "article.body",
+        "Image in the rich article body",
+        "Placed in the text column by the rich text editor.",
+        (1600, 1000),
+        (800, 300),
+        None,
+        "Shown whole at its own shape, scaled to the text column. Never cropped.",
+        "portfolio-v2/thoughts",
+    ),
+    _image(
         "seo.social",
         "Social sharing image",
         "Open Graph and Twitter card image.",

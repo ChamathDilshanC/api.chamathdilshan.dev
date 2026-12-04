@@ -88,6 +88,13 @@ def _number(value: object, low: int, high: int, default: int) -> int:
     return min(max(value, low), high)
 
 
+def _size(value: object) -> int | None:
+    """A pixel dimension recorded when the file was picked, if plausible."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= 20_000:
+        return None
+    return value
+
+
 def _address(value: object, check: Any, what: str) -> str:
     if not isinstance(value, str) or not value or len(value) > MAX_URL:
         raise _fail(f"has a {what} without a usable address")
@@ -143,6 +150,8 @@ def _attrs(kind: str, attrs: dict[str, Any]) -> dict[str, Any]:
             "src": _address(attrs.get("src"), _check_media_url, "image"),
             "alt": _string(attrs.get("alt")),
             "title": _string(attrs.get("title")) or None,
+            "width": _size(attrs.get("width")),
+            "height": _size(attrs.get("height")),
         }
     if kind == "video":
         poster = attrs.get("poster")
@@ -150,6 +159,8 @@ def _attrs(kind: str, attrs: dict[str, Any]) -> dict[str, Any]:
             "src": _address(attrs.get("src"), _check_media_url, "video"),
             "poster": _address(poster, _check_media_url, "video poster") if poster else None,
             "alt": _string(attrs.get("alt")),
+            "width": _size(attrs.get("width")),
+            "height": _size(attrs.get("height")),
         }
     if kind == "youtube":
         src = attrs.get("src")

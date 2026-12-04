@@ -54,7 +54,7 @@ def test_supported_content_survives_and_extra_attributes_do_not() -> None:
     ]
     assert "marks" not in code["content"][0]
     assert table["content"][0]["content"][0]["attrs"]["colspan"] == 20
-    assert set(image["attrs"]) == {"src", "alt", "title"}
+    assert set(image["attrs"]) == {"src", "alt", "title", "width", "height"}
 
 
 @pytest.mark.parametrize(
