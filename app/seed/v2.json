@@ -220,7 +220,10 @@
           "name": "Supabase",
           "role": "Data & Auth"
         }
-      ]
+      ],
+      "education": [],
+      "recognition": [],
+      "videos": []
     },
     "v2.page.work": {
       "meta": {
@@ -250,6 +253,66 @@
       "statement": "Have a product to build, a system to untangle, or a question about something here?",
       "socialsLabel": "Socials",
       "intro": "Tell me what you are building or what you would like to ask, and I will get back to you by email at"
+    },
+    "v2.home.layout": {
+      "blocks": [
+        {
+          "block": "hero",
+          "visible": true
+        },
+        {
+          "block": "statement",
+          "visible": true
+        },
+        {
+          "block": "gallery",
+          "visible": true
+        },
+        {
+          "block": "principles",
+          "visible": true
+        },
+        {
+          "block": "settle",
+          "visible": true
+        },
+        {
+          "block": "selected-work",
+          "visible": true
+        },
+        {
+          "block": "archive",
+          "visible": true
+        },
+        {
+          "block": "disciplines",
+          "visible": true
+        },
+        {
+          "block": "unknown",
+          "visible": true
+        },
+        {
+          "block": "emblem",
+          "visible": true
+        },
+        {
+          "block": "pillars",
+          "visible": true
+        },
+        {
+          "block": "quote",
+          "visible": true
+        },
+        {
+          "block": "spotlight",
+          "visible": true
+        },
+        {
+          "block": "about",
+          "visible": true
+        }
+      ]
     },
     "v2.home.hero": {
       "slogan": [
@@ -554,7 +617,7 @@
     "v2.legal.privacy": {
       "title": "Privacy policy",
       "intro": "This site respects your privacy. This page explains what happens to information when you visit chamathdilshan.com, and what does not happen.",
-      "updatedAt": "2026-12-03",
+      "updatedAt": "2026-12-04",
       "sections": [
         {
           "title": "Important information",
@@ -571,7 +634,8 @@
         {
           "title": "What is processed",
           "paragraphs": [
-            "The site does not use analytics, advertising or tracking cookies, and does not ask you to create an account.",
+            "The site uses no advertising or tracking cookies, no third-party trackers, and does not ask you to create an account.",
+            "It counts visits with its own anonymous statistics: pages viewed, time spent, the referring site, country, device and browser type, and clicks on outbound and email links. IP addresses are not stored. Visits are counted with a one-way code that changes every day, and a random identifier is kept in your browser tab until you close it. Visits are not counted if your browser sends Do Not Track or Global Privacy Control. Records are deleted after about 13 months.",
             "Like any website, the hosting provider receives standard request data (IP address, browser and requested page) to deliver pages and protect the service. Images and videos are delivered by Cloudinary's content delivery network, which receives the same request data for the files it serves."
           ]
         },

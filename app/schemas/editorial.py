@@ -12,7 +12,7 @@ sections, which the current production site keeps using.
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import AfterValidator, ConfigDict, Field
 
 from app.schemas.common import (
     CamelModel,
@@ -248,6 +248,43 @@ class HomeAboutBlock(CamelModel):
     services: Annotated[list[Short], Field(max_length=12)]
 
 
+HomeBlockKey = Literal[
+    "hero",
+    "statement",
+    "gallery",
+    "principles",
+    "settle",
+    "selected-work",
+    "archive",
+    "disciplines",
+    "unknown",
+    "emblem",
+    "pillars",
+    "quote",
+    "spotlight",
+    "about",
+]
+
+
+class HomeBlock(CamelModel):
+    block: HomeBlockKey
+    visible: bool = True
+
+
+def _unique_blocks(blocks: list[HomeBlock]) -> list[HomeBlock]:
+    if len({b.block for b in blocks}) != len(blocks):
+        raise ValueError("each block may appear only once")
+    return blocks
+
+
+class HomeLayout(CamelModel):
+    blocks: Annotated[
+        list[HomeBlock],
+        Field(max_length=14, description="Top to bottom. Hidden or removed blocks are not shown."),
+        AfterValidator(_unique_blocks),
+    ]
+
+
 # --- pages --------------------------------------------------------------------
 
 
@@ -263,11 +300,39 @@ class Tool(CamelModel):
     role: Short
 
 
+class Record(CamelModel):
+    """One education entry, award or certification."""
+
+    title: Short
+    organisation: Short = ""
+    period: Annotated[str, Field(max_length=40)] = ""
+    detail: Line = ""
+    link: ExternalUrl | None = None
+
+
+class AboutVideo(CamelModel):
+    """A video shown on the About page. It never plays by itself."""
+
+    model_config = ConfigDict(json_schema_extra=widget("media", mediaSpec="video.landscape"))
+
+    kind: Literal["image", "video"] = "video"
+    url: MediaUrl
+    alt: Annotated[str, Field(max_length=300, description="Shown as the video's title.")] = ""
+    poster: MediaUrl | None = None
+
+
 class AboutContent(CamelModel):
     intro: Copy
     principles: Annotated[list[Labeled], Field(max_length=6)]
     process: Annotated[list[ProcessStep], Field(max_length=8)]
     toolbox: Annotated[list[Tool], Field(max_length=20)]
+    education: Annotated[
+        list[Record], Field(max_length=20, description="The section is hidden while empty.")
+    ] = []
+    recognition: Annotated[
+        list[Record], Field(max_length=20, description="Awards and certifications.")
+    ] = []
+    videos: Annotated[list[AboutVideo], Field(max_length=6)] = []
 
 
 class PageMeta(CamelModel):
@@ -333,6 +398,8 @@ EDITORIAL_SECTIONS: tuple[tuple[str, str, str, str, type[CamelModel]], ...] = (
      "Header and footer links.", EditorialNavigation),
     ("v2.seo", "SEO defaults", "New site · Global",
      "Site-wide titles, descriptions and the social sharing image.", Seo),
+    ("v2.home.layout", "Home layout", "New site · Home",
+     "Order and visibility of the home page blocks.", HomeLayout),
     ("v2.home.hero", "Hero", "New site · Home",
      "First screen: slogan, phases and discipline list.", HeroCopy),
     ("v2.home.statement", "Opening statement", "New site · Home",

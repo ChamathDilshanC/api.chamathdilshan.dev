@@ -17,7 +17,7 @@ def published(client: TestClient, key: str) -> Any:
 
 def test_every_editorial_section_has_valid_defaults() -> None:
     keys = [key for key in SECTIONS if key.startswith("v2.")]
-    assert len(keys) == 23
+    assert len(keys) == 24
     for key in keys:
         SECTIONS[key].model.model_validate(default_section(key))
 
@@ -123,3 +123,19 @@ def test_media_rules_separate_errors_from_warnings() -> None:
     assert check_media(spec, MediaFacts("video", "mp4", 10, 1600, 1600)).errors
     huge = check_media(spec, MediaFacts("image", "png", 40 * 1024 * 1024, 1600, 1600))
     assert any("limit" in e for e in huge.errors)
+
+
+def test_home_blocks_cannot_repeat(signed_in: TestClient) -> None:
+    blocks = [{"block": "hero", "visible": True}, {"block": "hero", "visible": False}]
+    res = signed_in.put("/api/admin/sections/v2.home.layout", json={"blocks": blocks})
+    assert res.status_code == 422
+
+
+def test_about_accepts_education_and_videos(signed_in: TestClient) -> None:
+    key = "/api/admin/sections/v2.about"
+    data = signed_in.get(key).json()["data"]
+    data["education"] = [{"title": "BSc", "organisation": "University", "period": "2022 - 2026"}]
+    data["videos"] = [{"url": "https://res.cloudinary.com/demo/video/upload/v1/a.mp4"}]
+    res = signed_in.put(key, json=data)
+    assert res.status_code == 200, res.text
+    assert published(signed_in, "v2.about")["videos"][0]["kind"] == "video"
