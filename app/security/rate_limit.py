@@ -51,13 +51,31 @@ def auth_limit(request: Request) -> None:
 
 
 def contact_limit(request: Request) -> None:
-    """FastAPI dependency for the public contact form: a few messages per visitor per hour."""
+    """FastAPI dependency for the public contact form: a few messages per visitor per hour,
+    and a ceiling across all visitors so rotating addresses cannot drain the email quota."""
     check(
         "contact",
         visitor_ip(request),
         settings.RATE_LIMIT_CONTACT_PER_HOUR,
         window=3600.0,
         detail="You have sent a few messages already. Try again in an hour.",
+    )
+    check(
+        "contact-all",
+        "*",
+        settings.RATE_LIMIT_CONTACT_TOTAL_PER_HOUR,
+        window=3600.0,
+        detail="The form is busy right now. Please try again later or email me directly.",
+    )
+
+
+def document_limit(request: Request) -> None:
+    """Protected documents are streamed through this API, so views are bounded."""
+    check(
+        "document",
+        visitor_ip(request),
+        settings.RATE_LIMIT_DOCUMENTS_PER_MINUTE,
+        detail="Too many document views. Wait a minute and try again.",
     )
 
 

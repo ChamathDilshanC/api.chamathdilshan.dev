@@ -1,9 +1,15 @@
-"""Protected work-experience document uploads and delivery."""
+"""Protected work-experience document uploads and delivery.
+
+Visitors never receive a Cloudinary address. Cloudinary's signed addresses for
+authenticated files do not expire, so this API fetches the file itself and passes
+on only the bytes.
+"""
 
 import secrets
 from pathlib import PurePath
 
 import cloudinary
+import httpx
 from cloudinary.utils import cloudinary_url
 
 from app.core.config import settings
@@ -16,6 +22,8 @@ from app.schemas.entities import (
 )
 
 MAX_DOCUMENT_BYTES = 15 * 1024 * 1024
+# What a visitor may be sent; the delivery transformation keeps files far below this.
+_DELIVERED_TYPES = frozenset({"image/png", "image/webp", "image/jpeg", "image/avif"})
 
 
 def _require_configured() -> None:
@@ -67,7 +75,7 @@ def register(data: ExperienceDocumentRegister) -> ExperienceDocumentIn:
 
 
 def delivery_url(document: ExperienceDocumentIn) -> str:
-    """Create a short-lived CDN URL for a validated protected document."""
+    """The signed CDN address of a protected document. Server-side use only."""
     _require_configured()
     cloudinary.config(
         cloud_name=settings.CLOUDINARY_CLOUD_NAME,
@@ -91,3 +99,33 @@ def delivery_url(document: ExperienceDocumentIn) -> str:
         },
     )
     return str(url)
+
+
+async def fetch(document: ExperienceDocumentIn) -> tuple[bytes, str]:
+    """Downloads the delivery rendition of a protected document.
+
+    Returns the bytes and their content type. Raises CloudinaryError when the
+    file cannot be fetched or is not an image of a sensible size; the message
+    never includes the signed address.
+    """
+    url = delivery_url(document)
+    chunks: list[bytes] = []
+    size = 0
+    try:
+        async with (
+            httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client,
+            client.stream("GET", url, headers={"Accept": "image/webp,image/png"}) as response,
+        ):
+            if response.status_code != 200:
+                raise CloudinaryError(f"Document delivery returned {response.status_code}.")
+            content_type = response.headers.get("content-type", "").split(";")[0].strip()
+            if content_type not in _DELIVERED_TYPES:
+                raise CloudinaryError("Document delivery returned an unexpected file type.")
+            async for chunk in response.aiter_bytes():
+                size += len(chunk)
+                if size > MAX_DOCUMENT_BYTES:
+                    raise CloudinaryError("Delivered document is larger than allowed.")
+                chunks.append(chunk)
+    except httpx.HTTPError as exc:
+        raise CloudinaryError(f"Document delivery failed: {type(exc).__name__}.") from None
+    return b"".join(chunks), content_type

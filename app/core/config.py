@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH_PER_MINUTE: int = 10
     RATE_LIMIT_CONTACT_PER_HOUR: int = 5
     RATE_LIMIT_CHAT_PER_HOUR: int = 20
+    RATE_LIMIT_CONTACT_TOTAL_PER_HOUR: int = 40
+    RATE_LIMIT_DOCUMENTS_PER_MINUTE: int = 60
     RATE_LIMIT_ANALYTICS_PER_MINUTE: int = 120
 
     # --- Analytics ---

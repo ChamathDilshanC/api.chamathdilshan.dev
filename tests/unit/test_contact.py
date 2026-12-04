@@ -170,3 +170,17 @@ async def test_missing_api_key_fails_outside_development(
     monkeypatch.setattr(settings, "RESEND_API_KEY", "")
     with pytest.raises(EmailError):
         await resend.send_contact_message(ContactMessage("A", "B", "a@b.co", "Other", ""))
+
+
+def test_a_ceiling_covers_all_visitors_together(
+    client: TestClient, sent: list[ContactMessage], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "RATE_LIMIT_CONTACT_TOTAL_PER_HOUR", 2)
+    for index in range(2):
+        headers = {"x-vercel-forwarded-for": f"203.0.113.{index}"}
+        assert client.post("/api/contact", json=VALID, headers=headers).status_code == 200
+    blocked = client.post(
+        "/api/contact", json=VALID, headers={"x-vercel-forwarded-for": "203.0.113.99"}
+    )
+    assert blocked.status_code == 429
+    assert len(sent) == 2

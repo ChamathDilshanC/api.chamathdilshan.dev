@@ -1,17 +1,19 @@
 """Unauthenticated, cacheable reads for the public site (CACHING.md §6)."""
 
 import json
+import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, HTTPException, Path, Request, Response, status
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, Response, status
 
 from app.core.http_cache import PUBLIC_CONTENT, apply_cache, no_store
 from app.integrations.cloudinary import CloudinaryError
 from app.security import preview
 from app.security.deps import DB
+from app.security.rate_limit import document_limit
 from app.services import documents, experience, posts, projects, sections, skills
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 SlugParam = Annotated[str, Path(max_length=120, pattern=r"^[a-z0-9-]+$")]
@@ -105,29 +107,35 @@ async def list_experience(request: Request, response: Response, db: DB) -> Any:
     return _cached(request, response, await experience.public_list(db))
 
 
-@router.get("/experience/{experience_id}/documents/{document_id}")
+@router.get(
+    "/experience/{experience_id}/documents/{document_id}",
+    dependencies=[Depends(document_limit)],
+)
 async def view_experience_document(
     experience_id: int, document_id: DocumentIdParam, db: DB
 ) -> Response:
-    """Redirect to a short-lived CDN URL for a published document."""
+    """The bytes of a published document, for on-screen viewing only."""
     document = await experience.public_document(db, experience_id, document_id)
     if document is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Document not found.")
     try:
-        url = documents.delivery_url(document)
+        body, content_type = await documents.fetch(document)
     except CloudinaryError as exc:
+        log.warning("protected document %s unavailable: %s", document_id, exc)
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, detail="Document is temporarily unavailable."
         ) from exc
-    response = RedirectResponse(
-        url=url,
-        status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+    return Response(
+        content=body,
+        media_type=content_type,
         headers={
-            "Cache-Control": "private, max-age=20",
+            "Cache-Control": "private, max-age=60",
+            "Content-Disposition": "inline",
             "Content-Security-Policy": "default-src 'none'; sandbox",
+            # The public site is a different origin and shows this in an <img>.
             "Cross-Origin-Resource-Policy": "cross-origin",
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
+            "X-Robots-Tag": "noindex, noarchive",
         },
     )
-    return response
