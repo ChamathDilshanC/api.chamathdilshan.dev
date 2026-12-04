@@ -7,7 +7,7 @@ visitors are deliberately not recognised.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 """
 
 import hashlib
@@ -262,16 +262,18 @@ async def report(db: AsyncSession, start: date, end: date, *, compare: bool) -> 
     """Aggregate recorded events for an inclusive date range."""
     await prune(db)
     views = _between(start, end, "pageview")
-    previous = None
+    previous = previous_series = None
     if compare:
         length = end - start + timedelta(days=1)
         previous = await _totals(db, start - length, end - length)
+        previous_series = await _series(db, start - length, end - length)
     return AnalyticsOut(
         start=start,
         end=end,
         totals=await _totals(db, start, end),
         previous=previous,
         series=await _series(db, start, end),
+        previous_series=previous_series,
         top_pages=await _top(db, AnalyticsEvent.path, views),
         projects=await _top(
             db, AnalyticsEvent.path, [*views, AnalyticsEvent.path.like("/work/%")]

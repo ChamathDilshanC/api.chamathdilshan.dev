@@ -4,7 +4,7 @@
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 """
 
 import asyncio
@@ -129,6 +129,12 @@ def test_report_aggregates_real_events(signed_in: TestClient) -> None:
     }
     assert data["previous"]["views"] == 0
     assert data["series"] == [{"day": today(), "views": 3, "visitors": 2, "sessions": 2}]
+    # The comparison covers the same number of days, immediately before.
+    yesterday = (local_day(utcnow()) - timedelta(days=1)).isoformat()
+    assert data["previousSeries"] == [
+        {"day": yesterday, "views": 0, "visitors": 0, "sessions": 0}
+    ]
+    assert report(signed_in)["previousSeries"] is None
     assert data["outbound"] == [{"label": "github.com/ChamathDilshanC", "count": 1}]
     assert {d["label"] for d in data["devices"]} == {"desktop", "phone"}
     assert rows()[-1].target == "email"

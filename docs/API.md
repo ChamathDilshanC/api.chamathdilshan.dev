@@ -3,7 +3,7 @@
 @description Endpoints added or changed by the portfolio v2 work.
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 -->
 
 # API changes
@@ -86,6 +86,6 @@ Media alt text and list order are not versioned.
 | Method and path | Does |
 |---|---|
 | `GET /api/admin/system` | Health: `ok`, `error`, `unverified`, `not_configured` |
-| `GET /api/admin/analytics?start&end&compare` | Report for 1 to 366 days |
+| `GET /api/admin/analytics?start&end&compare` | Report for 1 to 366 days; `compare` adds `previous` totals and `previousSeries` |
 | `GET /api/admin/overview` | Adds `mediaBytes`, `experience`, `drafts` |
 | `POST /api/analytics/collect` | Public event collector; always 204 once accepted |

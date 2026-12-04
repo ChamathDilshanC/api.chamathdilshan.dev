@@ -4,7 +4,7 @@
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-05
 """
 
 from datetime import date
@@ -60,6 +60,8 @@ class AnalyticsOut(CamelModel):
     totals: Totals
     previous: Totals | None = None
     series: list[Day]
+    # The same number of days just before the range; None without comparison.
+    previous_series: list[Day] | None = None
     top_pages: list[Ranked]
     projects: list[Ranked]
     articles: list[Ranked]
