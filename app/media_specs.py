@@ -276,7 +276,7 @@ _SPECS: tuple[MediaSpec, ...] = (
         (1000, 1000),
         (1, 1),
         "Fills each card and crops the edges: about 1:1 on /work, 2:3 to 9:16 in the home "
-        "gallery, 4:5 in testimonials and 16:9 in “More projects”.",
+        "gallery, 3:4 in selected work, 4:5 in testimonials and 16:9 in “More projects”.",
         "portfolio-v2/projects",
         recommended_kb=900,
         mobile="On phones /work shows it full screen (about 9:19); keep the subject central.",
