@@ -17,7 +17,7 @@ def published(client: TestClient, key: str) -> Any:
 
 def test_every_editorial_section_has_valid_defaults() -> None:
     keys = [key for key in SECTIONS if key.startswith("v2.")]
-    assert len(keys) == 24
+    assert len(keys) == 26
     for key in keys:
         SECTIONS[key].model.model_validate(default_section(key))
 

@@ -3,10 +3,10 @@
 import inspect
 import json
 from collections.abc import AsyncIterator
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
@@ -15,7 +15,7 @@ from app.core.config import settings
 from app.core.db import get_sessionmaker
 from app.core.http_cache import no_store
 from app.schemas.common import CamelModel
-from app.security.deps import require_trusted_origin
+from app.security.deps import DB, require_trusted_origin
 from app.security.rate_limit import chat_limit
 from app.services import experience, posts, projects, sections, skills
 
@@ -32,6 +32,8 @@ class ChatMessage(CamelModel):
 class ChatIn(CamelModel):
     message: str = Field(min_length=1, max_length=1000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=8)
+    # Which public site is asking: it decides which published sections are quoted.
+    site: Literal["classic", "editorial"] = "classic"
 
 
 def _event(event: str, payload: dict[str, Any]) -> str:
@@ -129,20 +131,70 @@ def _compact_context(
     )
 
 
-async def _portfolio_context(db: Any) -> str:
+def _editorial_context(
+    content: dict[str, Any],
+    project_list: list[dict[str, Any]],
+    post_list: list[dict[str, Any]],
+    skill_list: list[dict[str, Any]],
+    experience_list: list[dict[str, Any]],
+) -> str:
+    """The same facts as `_compact_context`, read from the editorial (`v2.*`) sections."""
+    stored = content.get("sections", {}) if isinstance(content, dict) else {}
+    about = stored.get("v2.about", {})
+    return _context(
+        {
+            "owner": _fields(
+                stored.get("v2.profile", {}),
+                ("name", "role", "location", "availability", "email", "summary"),
+            ),
+            "about": {
+                **_fields(about, ("intro", "principles", "process", "toolbox")),
+                **_fields(about, ("education", "recognition")),
+            },
+            "services": _fields(stored.get("v2.home.about", {}), ("statement", "services")),
+            "disciplines": _fields(stored.get("v2.home.disciplines", {}), ("items",)),
+            "experience": [
+                {
+                    **_fields(company, ("company", "location")),
+                    "roles": [
+                        _fields(
+                            role,
+                            ("title", "employmentType", "start", "end", "summary",
+                             "highlights", "skills"),
+                        )
+                        for role in company.get("roles", [])
+                    ],
+                }
+                for company in experience_list
+            ],
+            "skills": [_fields(skill, ("name", "category")) for skill in skill_list],
+            "projects": [
+                _fields(p, ("slug", "title", "category", "year", "summary", "tech", "liveUrl"))
+                for p in project_list
+            ],
+            "articles": [
+                _fields(p, ("slug", "title", "category", "date", "excerpt")) for p in post_list
+            ],
+        }
+    )
+
+
+async def _portfolio_context(db: Any, site: str = "classic") -> str:
+    build = _editorial_context if site == "editorial" else _compact_context
+
     async def load() -> str:
         content = await sections.public_content(db)
         project_list = await projects.public_list(db)
         post_list = await posts.public_list(db)
         skill_list = await skills.public_list(db)
         experience_list = await experience.public_list(db)
-        return _compact_context(content, project_list, post_list, skill_list, experience_list)
+        return build(content, project_list, post_list, skill_list, experience_list)
 
     # One composite cache hit avoids five Redis round trips on every question.
     return cast(
         str,
         await get_or_set(
-            key("chat", "portfolio-context"),
+            key("chat", f"portfolio-context-{site}"),
             300,
             ["content", "projects", "blog", "skills", "experience"],
             load,
@@ -309,7 +361,7 @@ async def _stream_gemini(prompt: str) -> AsyncIterator[str]:
 
 async def _model_stream(body: ChatIn) -> AsyncIterator[str]:
     async with get_sessionmaker()() as db:
-        context = await _portfolio_context(db)
+        context = await _portfolio_context(db, body.site)
         prompt = _prompt(body, context)
         providers = settings.ai_provider_order
         emitted = False
@@ -358,13 +410,23 @@ async def _model_stream(body: ChatIn) -> AsyncIterator[str]:
         )
 
 
+async def _assistant_enabled(db: Any) -> bool:
+    """The owner's switch in the `v2.chat` section; on until it is turned off."""
+    content = await sections.public_content(db)
+    stored = content.get("sections", {}).get("v2.chat", {})
+    return bool(stored.get("enabled", True))
+
+
 @router.post(
     "/chat",
     dependencies=[Depends(require_trusted_origin), Depends(chat_limit)],
 )
-async def chat(body: ChatIn, response: Response) -> StreamingResponse:
+async def chat(body: ChatIn, response: Response, db: DB) -> StreamingResponse:
     no_store(response)
-    instant_reply = _instant_reply(body.message)
+    if not await _assistant_enabled(db):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="The assistant is turned off.")
+    # The shortcuts quote the bundled classic copy, so the editorial site skips them.
+    instant_reply = _instant_reply(body.message) if body.site == "classic" else None
     if instant_reply:
 
         async def instant_stream() -> AsyncIterator[str]:
