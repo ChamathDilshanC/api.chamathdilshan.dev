@@ -187,3 +187,13 @@ def test_interface_text_defaults_and_rejects_blank_labels() -> None:
     with pytest.raises(ValidationError):
         model.model_validate({"footer": {"backToTop": "  "}})
 
+
+
+def test_work_page_offers_only_fields_the_page_draws() -> None:
+    fields = SECTIONS["v2.page.work"].model.model_json_schema(by_alias=True)["properties"]
+    assert set(fields) == {"meta", "heading"}
+    # The thoughts page prints both lines of the statement, so it cannot be left out.
+    with pytest.raises(ValidationError):
+        SECTIONS["v2.page.thoughts"].model.model_validate(
+            {**default_section("v2.page.thoughts"), "statement": None}
+        )

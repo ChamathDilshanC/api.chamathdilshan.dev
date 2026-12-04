@@ -163,7 +163,8 @@
     "v2.interface": {
       "footer": {
         "rights": "All work, all rights.",
-        "backToTop": "Back to top"
+        "backToTop": "Back to top",
+        "notFoundLink": "404"
       },
       "assistant": {
         "launcher": "Ask me",
@@ -182,7 +183,8 @@
         "caseStudyLink": "Read the case study",
         "technologies": "technologies",
         "phasePrefix": "Phase/",
-        "modulePrefix": "Mod —"
+        "modulePrefix": "Mod —",
+        "demoCaption": "product demo"
       },
       "about": {
         "title": "About",

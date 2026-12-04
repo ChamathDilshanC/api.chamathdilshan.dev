@@ -401,11 +401,16 @@ class ChatSettings(CamelModel):
     )
 
 
-class ListCopy(CamelModel):
+class WorkCopy(CamelModel):
+    meta: PageMeta
+    heading: Short
+
+
+class ThoughtsCopy(CamelModel):
     meta: PageMeta
     heading: Short
     kicker: Short = ""
-    statement: Two | None = None
+    statement: Two
 
 
 class Seo(CamelModel):
@@ -448,6 +453,7 @@ class FooterText(CamelModel):
 
     rights: Label = "All work, all rights."
     back_to_top: Label = "Back to top"
+    not_found_link: Label = "404"
 
 
 class AssistantText(CamelModel):
@@ -473,6 +479,7 @@ class HomeText(CamelModel):
     technologies: Label = "technologies"
     phase_prefix: Label = "Phase/"
     module_prefix: Label = "Mod —"
+    demo_caption: Label = "product demo"
 
 
 class AboutText(CamelModel):
@@ -640,9 +647,9 @@ EDITORIAL_SECTIONS: tuple[tuple[str, str, str, str, type[CamelModel]], ...] = (
     ("v2.about", "About page", "New site · Pages",
      "Introduction, principles, process and toolbox.", AboutContent),
     ("v2.page.work", "Work page", "New site · Pages",
-     "Heading and search text for /work.", ListCopy),
+     "Heading and search text for /work.", WorkCopy),
     ("v2.page.thoughts", "Thoughts page", "New site · Pages",
-     "Heading, statement and search text for /thoughts.", ListCopy),
+     "Heading, statement and search text for /thoughts.", ThoughtsCopy),
     ("v2.page.contact", "Contact page", "New site · Pages",
      "Heading, statement and introduction on /contact.", ContactCopy),
     ("v2.legal.privacy", "Privacy policy", "New site · Legal",
