@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     CLOUDINARY_FOLDER: str = "chamathdilshan.dev"
     # Must match the account's signature algorithm (Settings → Security).
     CLOUDINARY_SIGNATURE_ALGORITHM: str = "sha1"
+    # Deleting assets from the cleanup screen. Off until the owner approves it;
+    # planning (dry runs) works either way.
+    MEDIA_CLEANUP_ENABLED: bool = False
+    # Comma-separated public id prefixes the cleanup must never delete.
+    MEDIA_CLEANUP_PROTECT: str = ""
 
     # --- Caching (CACHING.md §17) ---
     REDIS_URL: str = "redis://localhost:6379/0"

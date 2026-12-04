@@ -9,6 +9,7 @@ import json
 import logging
 import random
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -20,6 +21,9 @@ from app.core.config import settings
 log = logging.getLogger(__name__)
 
 _redis: Redis | None = None
+
+# (when, succeeded) of this instance's latest frontend revalidation, for the status page.
+last_revalidation: tuple[datetime, bool] | None = None
 
 
 def get_redis() -> Redis | None:
@@ -122,6 +126,7 @@ async def revalidate_frontend(tags: list[str], paths: list[str]) -> None:
     Never raises — a failed revalidation must not fail the admin request.
     (CACHING.md §10.2)
     """
+    global last_revalidation
     if not settings.CACHE_REVALIDATE_SECRET:
         return
     try:
@@ -142,7 +147,9 @@ async def revalidate_frontend(tags: list[str], paths: list[str]) -> None:
                     paths,
                 )
             response.raise_for_status()
+        last_revalidation = (datetime.now(UTC), True)
     except httpx.HTTPError:
+        last_revalidation = (datetime.now(UTC), False)
         log.exception("frontend revalidation failed: tags=%s paths=%s", tags, paths)
 
 

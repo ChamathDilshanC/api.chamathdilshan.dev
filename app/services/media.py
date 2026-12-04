@@ -233,10 +233,27 @@ class Reference:
     folder: str
     state: Literal["published", "draft", "history"]
     text: str
+    # The public page that shows it, when that is known.
+    page: str = ""
 
 
 def _text(value: object) -> str:
     return json.dumps(value, default=str)
+
+
+def _page(key: str) -> str:
+    """The public route a section appears on, for the inventory."""
+    if not key.startswith("v2."):
+        return "Current site"
+    if key.startswith("v2.home."):
+        return "/"
+    if key == "v2.about":
+        return "/about"
+    if key.startswith("v2.page."):
+        return f"/{key.rsplit('.', 1)[-1]}"
+    if key.startswith("v2.legal."):
+        return "/privacy-policy" if key.endswith("privacy") else "/terms-of-use"
+    return "All pages"
 
 
 async def references(db: AsyncSession) -> list[Reference]:
@@ -253,8 +270,9 @@ async def references(db: AsyncSession) -> list[Reference]:
         folder: str,
         value: object,
         state: Literal["published", "draft", "history"] = "published",
+        page: str = "",
     ) -> None:
-        found.append(Reference(where, label, folder, state, _text(value)))
+        found.append(Reference(where, label, folder, state, _text(value), page))
 
     def title(key: str) -> str:
         spec = SECTIONS.get(key)
@@ -264,9 +282,10 @@ async def references(db: AsyncSession) -> list[Reference]:
     for section in await db.scalars(select(Section)):
         stored.add(section.key)
         add(f"section:{section.key}", title(section.key),
-            f"sections/{_folder_part(section.key)}", section.data)
+            f"sections/{_folder_part(section.key)}", section.data, page=_page(section.key))
     for key in SECTIONS.keys() - stored:
-        add(f"section:{key}", title(key), f"sections/{_folder_part(key)}", default_section(key))
+        add(f"section:{key}", title(key), f"sections/{_folder_part(key)}", default_section(key),
+            page=_page(key))
     for draft in await db.scalars(select(SectionDraft)):
         add(f"section:{draft.key}", f"{title(draft.key)} (draft)",
             f"sections/{_folder_part(draft.key)}", draft.data, "draft")
@@ -276,16 +295,18 @@ async def references(db: AsyncSession) -> list[Reference]:
     for project in await db.scalars(select(Project)):
         add(f"project:{project.id}", project.title, f"projects/{project.id}",
             [project.thumbnail, project.hero, project.gallery, project.seo,
-             project.template_config, project.studio_content])
+             project.template_config, project.studio_content], page=f"/work/{project.slug}")
     for studio in await db.scalars(select(ProjectStudioDraft)):
         where = f"project:{studio.project_id}" if studio.project_id else f"studio:{studio.id}"
         add(where, "GitHub Studio draft", "studio", [studio.content], "draft")
     for post in await db.scalars(select(Post)):
-        add(f"post:{post.id}", post.title, f"journal/{post.id}", [post.cover, post.sections])
+        add(f"post:{post.id}", post.title, f"journal/{post.id}", [post.cover, post.sections],
+            page=f"/thoughts/{post.slug}")
     for skill in await db.scalars(select(Skill)):
-        add(f"skill:{skill.id}", skill.name, f"skills/{skill.id}", skill.icon)
+        add(f"skill:{skill.id}", skill.name, f"skills/{skill.id}", skill.icon, page="/about")
     for job in await db.scalars(select(Experience)):
-        add(f"experience:{job.id}", job.company, f"experience/{job.id}", job.logo)
+        add(f"experience:{job.id}", job.company, f"experience/{job.id}", job.logo,
+            page="/about")
     return found
 
 

@@ -12,7 +12,15 @@ from app.core.http_cache import no_store
 from app.integrations.cloudinary import CloudinaryError
 from app.integrations.github import GitHubError
 from app.media_specs import MEDIA_SPECS, MediaSpecOut, spec_out
-from app.models import Media, Post, Project, ProjectStudioDraft, Skill
+from app.models import (
+    Experience,
+    Media,
+    Post,
+    Project,
+    ProjectStudioDraft,
+    SectionDraft,
+    Skill,
+)
 from app.schemas.common import CamelModel
 from app.schemas.entities import (
     AuditOut,
@@ -38,6 +46,14 @@ from app.schemas.entities import (
     SkillIn,
     SkillOut,
 )
+from app.schemas.operations import (
+    CleanupExecuteIn,
+    CleanupExecuteOut,
+    CleanupPlanIn,
+    CleanupPlanOut,
+    InventoryOut,
+    SystemOut,
+)
 from app.schemas.studio import (
     AnalyzeRepositoryIn,
     CreateProjectFromDraftIn,
@@ -54,11 +70,13 @@ from app.services import (
     documents,
     experience,
     media,
+    media_cleanup,
     posts,
     projects,
     sections,
     skills,
     studio,
+    system,
 )
 from app.services.article_import import ArticleImportIn, ArticleImportOut, import_article
 
@@ -108,6 +126,9 @@ async def overview(db: DB) -> dict[str, Any]:
         "postsPublished": await count(Post, Post.published.is_(True)),
         "skills": await count(Skill),
         "media": await count(Media),
+        "mediaBytes": int(await db.scalar(select(func.coalesce(func.sum(Media.bytes), 0))) or 0),
+        "experience": await count(Experience),
+        "drafts": await count(SectionDraft),
         "mediaConfigured": settings.cloudinary_configured,
         "recent": [
             AuditOut.model_validate(r, from_attributes=True).model_dump(by_alias=True, mode="json")
@@ -515,6 +536,27 @@ async def list_media(
     db: DB, kind: Annotated[Literal["image", "video"] | None, Query()] = None
 ) -> Any:
     return await media.list_media(db, kind)
+
+
+@router.get("/media/inventory", response_model=InventoryOut)
+async def media_inventory(db: DB) -> Any:
+    return await media_cleanup.inventory(db)
+
+
+@router.post("/media/cleanup/plan", response_model=CleanupPlanOut)
+async def plan_cleanup(data: CleanupPlanIn, db: DB) -> Any:
+    """Dry run: nothing is changed."""
+    return await media_cleanup.plan(db, data)
+
+
+@router.post("/media/cleanup/execute", response_model=CleanupExecuteOut)
+async def execute_cleanup(data: CleanupExecuteIn, admin: CurrentAdmin, db: DB) -> Any:
+    return await media_cleanup.execute(db, data, actor=admin.email, ip=admin.ip)
+
+
+@router.get("/system", response_model=SystemOut)
+async def system_status(db: DB) -> Any:
+    return await system.report(db)
 
 
 @router.post("/media/organize", response_model=MediaOrganizeOut)
