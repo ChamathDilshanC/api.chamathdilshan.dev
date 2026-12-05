@@ -98,16 +98,17 @@ _SPECS: tuple[MediaSpec, ...] = (
     _image(
         "profile.hero",
         "Home hero portrait",
-        "Dark portrait filling the right two thirds of the first screen.",
+        "Dark, plain-background portrait behind the giant name on the first screen.",
         (2000, 2500),
         (1200, 1500),
         (4, 5),
-        _COVER + " Desktop shows about 1:1 (top and bottom cropped).",
+        "Desktop and tablet show the full height, pinned to the right; the left stays dark "
+        "for the name. A wider photo is cropped from the left, never stretched.",
         "portfolio-v2/home/hero",
         recommended_kb=1200,
-        focal_point="Keep the face in the upper third; the default focus is 50% x 18%.",
-        mobile="Phones show the full height and crop the sides to about 9:19; tablets to "
-        "about 1:2.",
+        focal_point="Keep the face in the upper half. Use a black background so the photo's "
+        "edge blends into the page.",
+        mobile="Phones fill the screen and crop the sides to about 9:19; keep the face central.",
     ),
     _image(
         "profile.about",
