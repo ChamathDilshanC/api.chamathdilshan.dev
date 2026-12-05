@@ -231,3 +231,22 @@ def test_slot_videos_are_optional_and_validated() -> None:
         model.model_validate({**data, field: None})
         with pytest.raises(ValidationError):
             model.model_validate({**data, field: {"kind": "video", "url": "javascript:alert(1)"}})
+
+
+def test_project_blocks_ship_placeholders_that_can_be_cleared() -> None:
+    from app.schemas.editorial import Gallery, SelectedWork, Spotlight
+
+    blocks = (
+        (Gallery, "v2.home.gallery", 6),
+        (SelectedWork, "v2.home.selected-work", 5),
+        (Spotlight, "v2.home.spotlight", 2),
+    )
+    for model, key, count in blocks:
+        data = default_section(key)
+        assert len(data["placeholders"]) == count
+        model.model_validate({**data, "placeholders": []})
+        too_many = data["placeholders"] + data["placeholders"][:1] * (count + 1)
+        with pytest.raises(ValidationError):
+            model.model_validate({**data, "placeholders": too_many})
+    spotlight = default_section("v2.home.spotlight")["placeholders"]
+    assert spotlight[1]["kind"] == "video" and spotlight[1]["poster"]

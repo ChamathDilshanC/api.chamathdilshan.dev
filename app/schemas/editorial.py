@@ -21,6 +21,7 @@ from app.schemas.common import (
     Href,
     Line,
     LongCopy,
+    MediaItem,
     MediaUrl,
     OptionalMediaUrl,
     Short,
@@ -54,6 +55,19 @@ class SlotVideo(CamelModel):
     url: MediaUrl
     alt: Annotated[str, Field(max_length=300, description="Describes the video.")] = ""
     poster: MediaUrl | None = None
+
+
+def _placeholders(count: int, order: str) -> object:
+    """A list of stand-in images/videos for a block whose media comes from projects."""
+    return Field(
+        max_length=count,
+        title="Placeholder media",
+        description=(
+            "Shown until projects fill these spots; a project's own image replaces its "
+            f"placeholder. Order: {order}"
+        ),
+        json_schema_extra=widget("gallery", mediaSpec="project.gallery"),
+    )
 
 
 def _slot(spec: str) -> dict[str, object]:
@@ -156,6 +170,7 @@ class Statement(CamelModel):
 
 class Gallery(CamelModel):
     project_slugs: Annotated[list[ProjectRef], Field(max_length=6, title="Projects, in order")]
+    placeholders: Annotated[list[MediaItem], _placeholders(6, "one per frame.")] = []
 
 
 class Principles(CamelModel):
@@ -192,6 +207,10 @@ class SelectedWork(CamelModel):
     statement: Two
     body: Copy
     project_slugs: Annotated[list[ProjectRef], Field(max_length=6, title="Projects, in order")]
+    placeholders: Annotated[
+        list[MediaItem],
+        _placeholders(5, "the three thumbnails, then the large cover and the detail image."),
+    ] = []
 
 
 class Archive(CamelModel):
@@ -269,6 +288,9 @@ class Spotlight(CamelModel):
     label: Two
     heading: Two
     code: Annotated[str, Field(max_length=12)]
+    placeholders: Annotated[
+        list[MediaItem], _placeholders(2, "the cover image, then the media panel (image or video).")
+    ] = []
 
 
 class Maxim(CamelModel):
