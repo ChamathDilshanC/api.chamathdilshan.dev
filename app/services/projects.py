@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import flush_content, get_or_set, key
 from app.models import Project, ProjectRepository
 from app.schemas.entities import ProjectIn, ProjectOut, ProjectPublic
+from app.services import history
 from app.services.common import dump, not_found, slugify, unique_slug
 from app.services.media import delete_project_assets
 
@@ -61,6 +62,7 @@ def to_out(row: Project) -> ProjectOut:
             "repositories": row.repositories or [],
             "featured": row.featured,
             "published": row.published,
+            "archived": bool(row.archived),
             "sortOrder": row.sort_order,
             "createdAt": row.created_at,
             "updatedAt": row.updated_at,
@@ -126,12 +128,38 @@ def _apply(row: Project, data: ProjectIn) -> None:
     row.repositories = data.repositories
     row.featured = data.featured
     row.published = data.published
+    row.archived = data.archived
 
 
 async def _flush(*slugs: str) -> None:
     tags = ["projects", *(f"project:{s}" for s in slugs)]
-    paths = ["/", "/projects", *(f"/projects/{s}" for s in slugs)]
+    paths = [
+        "/", "/projects", "/work",
+        *(f"/projects/{s}" for s in slugs), *(f"/work/{s}" for s in slugs),
+    ]
     await flush_content(tags=tags, paths=paths)
+
+
+async def write(db: AsyncSession, row: Project, data: ProjectIn) -> None:
+    """Applies validated content to an existing row, keeping its slug unique."""
+    wanted = data.slug or row.slug
+    if wanted != row.slug:
+        row.slug = await unique_slug(
+            db, Project.slug, wanted, exclude_id=row.id, id_column=Project.id
+        )
+    _apply(row, data)
+
+
+async def flush(*slugs: str) -> None:
+    await _flush(*slugs)
+
+
+def shadow(row: Project, data: ProjectIn) -> Project:
+    """The row as it would look with `data` published. Never added to a session."""
+    copy = Project(id=row.id, slug=data.slug or row.slug, sort_order=row.sort_order,
+                   updated_at=row.updated_at)
+    _apply(copy, data)
+    return copy
 
 
 async def list_admin(db: AsyncSession) -> list[ProjectOut]:
@@ -160,11 +188,7 @@ async def create(db: AsyncSession, data: ProjectIn) -> ProjectOut:
 async def update(db: AsyncSession, project_id: int, data: ProjectIn) -> ProjectOut:
     row = await get(db, project_id)
     old_slug = row.slug
-    wanted = data.slug or old_slug
-    if wanted != old_slug:
-        row.slug = await unique_slug(db, Project.slug, wanted, exclude_id=row.id,
-                                     id_column=Project.id)
-    _apply(row, data)
+    await write(db, row, data)
     await db.commit()
     await _flush(old_slug, row.slug)
     return to_out(row)
@@ -181,6 +205,7 @@ async def delete(db: AsyncSession, project_id: int) -> str:
     await db.execute(
         sqlalchemy_delete(ProjectRepository).where(ProjectRepository.project_id == project_id)
     )
+    await history.purge(db, "project", project_id)
     await db.delete(row)
     await db.commit()
     await _flush(slug)

@@ -20,6 +20,7 @@ from app.schemas.entities import (
     ExperiencePublic,
     ExperienceRoleIn,
 )
+from app.services import history
 from app.services.common import dump, not_found
 
 # Sorts after any real "YYYY-MM", so a role without an end month counts as current.
@@ -88,6 +89,24 @@ async def _destroy_documents(documents: list[dict[str, Any]]) -> None:
             continue
 
 
+async def release_documents(
+    db: AsyncSession, experience_id: int, candidates: list[dict[str, Any]]
+) -> None:
+    """Destroys the candidates nothing can show again: not the live company, its
+    draft or any kept version."""
+    if not candidates:
+        return
+    row = await db.get(Experience, experience_id)
+    holders = await history.snapshots(db, "experience", experience_id)
+    if row is not None:
+        holders.append({"documents": row.documents or []})
+    kept = {value.get("publicId") for held in holders for value in held.get("documents") or []}
+    unused = {
+        value["publicId"]: value for value in candidates if value.get("publicId") not in kept
+    }
+    await _destroy_documents(list(unused.values()))
+
+
 async def _flush() -> None:
     await flush_content(tags=["experience"], paths=["/about"])
 
@@ -102,6 +121,14 @@ async def get(db: AsyncSession, experience_id: int) -> Experience:
     if row is None:
         raise not_found("Experience")
     return row
+
+
+def write(row: Experience, data: ExperienceIn) -> None:
+    _apply(row, data)
+
+
+async def flush() -> None:
+    await _flush()
 
 
 async def create(db: AsyncSession, data: ExperienceIn) -> ExperienceOut:
@@ -122,7 +149,7 @@ async def update(db: AsyncSession, experience_id: int, data: ExperienceIn) -> Ex
     _apply(row, data)
     await db.commit()
     await _flush()
-    await _destroy_documents(removed)
+    await release_documents(db, experience_id, removed)
     return to_out(row)
 
 
@@ -130,39 +157,47 @@ async def delete(db: AsyncSession, experience_id: int) -> str:
     row = await get(db, experience_id)
     company = row.company
     removed = list(row.documents or [])
+    for held in await history.snapshots(db, "experience", experience_id):
+        removed.extend(held.get("documents") or [])
+    await history.purge(db, "experience", experience_id)
     await db.delete(row)
     await db.commit()
     await _flush()
-    await _destroy_documents(removed)
+    await release_documents(db, experience_id, removed)
     return company
+
+
+def to_public_list(rows: list[Experience]) -> list[dict[str, Any]]:
+    """The public timeline for these companies, in display order."""
+    return [
+        dump(
+            ExperiencePublic(
+                id=r.id,
+                company=r.company,
+                company_url=r.company_url,
+                logo=r.logo,
+                location=r.location,
+                roles=sorted(r.roles or [], key=_role_key, reverse=True),
+                documents=[
+                    {
+                        "id": document["id"],
+                        "label": document["label"],
+                        "format": document["format"],
+                        "pages": document.get("pages", 1),
+                    }
+                    for document in (r.documents or [])
+                ],
+            )
+        )
+        for r in _ordered(rows)
+        if r.roles
+    ]
 
 
 async def public_list(db: AsyncSession) -> list[dict[str, Any]]:
     async def load() -> list[dict[str, Any]]:
         rows = list(await db.scalars(select(Experience).where(Experience.published.is_(True))))
-        return [
-            dump(
-                ExperiencePublic(
-                    id=r.id,
-                    company=r.company,
-                    company_url=r.company_url,
-                    logo=r.logo,
-                    location=r.location,
-                    roles=sorted(r.roles or [], key=_role_key, reverse=True),
-                    documents=[
-                        {
-                            "id": document["id"],
-                            "label": document["label"],
-                            "format": document["format"],
-                            "pages": document.get("pages", 1),
-                        }
-                        for document in (r.documents or [])
-                    ],
-                )
-            )
-            for r in _ordered(rows)
-            if r.roles
-        ]
+        return to_public_list(rows)
 
     result: list[dict[str, Any]] = await get_or_set(
         key("experience", "list"), 3600, ["experience"], load

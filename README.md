@@ -7,6 +7,9 @@ caching and audit logging for the chamathdilshan.dev platform.
 
 Setup and usage of the admin panel: `docs/ADMIN_CMS.md` in the main repo.
 
+Portfolio v2 documentation is in [`docs/`](docs/): audit and roadmap, API, database,
+media requirements, Cloudinary, analytics, security, deployment and testing.
+
 This repository is a **submodule** of
 [ChamathDilshanC/chamathdilshan](https://github.com/ChamathDilshanC/chamathdilshan).
 It deploys on its own, with the repo root as the app root.

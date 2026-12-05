@@ -11,6 +11,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse
 
 from app.api.admin.routes import router as admin_router
+from app.api.analytics.routes import router as analytics_router
 from app.api.auth.routes import router as auth_router
 from app.api.chat.routes import close_provider_client
 from app.api.chat.routes import router as chat_router
@@ -101,6 +102,7 @@ async def health(response: Response) -> dict[str, str]:
 
 
 app.include_router(public_router, prefix="/api", tags=["public"])
+app.include_router(analytics_router, prefix="/api", tags=["analytics"])
 app.include_router(contact_router, prefix="/api", tags=["contact"])
 app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
 app.include_router(chat_router, prefix="/api", tags=["chat"])

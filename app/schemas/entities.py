@@ -19,6 +19,7 @@ from app.schemas.common import (
     Stat,
     widget,
 )
+from app.schemas.richtext import clean_document
 
 # --- projects -----------------------------------------------------------------
 
@@ -34,12 +35,14 @@ class ProjectIn(CamelModel):
     thumbnail: ImageRef | None = Field(
         default=None,
         title="Thumbnail",
-        description="Card image used on the home page, the projects grid and testimonials.",
+        description="Card image used on the home page, /work, testimonials and “More projects”.",
+        json_schema_extra={"mediaSpec": "project.thumbnail"},
     )
     hero: MediaItem | None = Field(
         default=None,
         title="Hero media",
         description="Image or video behind the case-study title. Falls back to the thumbnail.",
+        json_schema_extra={"mediaSpec": "project.cover"},
     )
     intro: Copy = Field(default="", description="The large statement under “The Project”.")
     discover: Copy = ""
@@ -50,7 +53,7 @@ class ProjectIn(CamelModel):
         Field(
             max_length=40,
             description="Images and videos shown down the case study, in this order.",
-            json_schema_extra=widget("gallery"),
+            json_schema_extra=widget("gallery", mediaSpec="project.gallery"),
         ),
     ] = []
     tech: Annotated[
@@ -84,9 +87,14 @@ class ProjectIn(CamelModel):
     repositories: list[dict[str, Any]] = []
     featured: bool = Field(default=True, description="Show in Selected Work on the home page.")
     published: bool = Field(default=False, description="Visible on the public site.")
+    archived: bool = Field(
+        default=False, description="Put away. Archiving also takes the project off the site."
+    )
 
     @model_validator(mode="after")
     def _publishable(self) -> Self:
+        if self.archived:
+            self.published = False
         if self.published and self.thumbnail is None:
             raise ValueError("Add a thumbnail before publishing the project.")
         return self
@@ -140,11 +148,19 @@ class PostSectionIn(CamelModel):
     ] = []
     images: Annotated[
         list[ImageRef],
-        Field(max_length=2, description="One full-width image or two side by side."),
+        Field(
+            max_length=2,
+            description="One full-width image or two side by side.",
+            json_schema_extra={"mediaSpec": "article.inline"},
+        ),
     ] = []
     videos: Annotated[
         list[MediaItem],
-        Field(max_length=2, description="Videos shown after the section images."),
+        Field(
+            max_length=2,
+            description="Videos shown after the section images.",
+            json_schema_extra={"mediaSpec": "video.landscape"},
+        ),
     ] = []
 
     @field_validator("videos")
@@ -161,9 +177,33 @@ class PostIn(CamelModel):
     category: Short = ""
     date: date
     excerpt: Line = ""
-    cover: MediaItem | None = None
-    sections: Annotated[list[PostSectionIn], Field(max_length=40)] = []
+    tags: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=40)]],
+        Field(
+            max_length=12,
+            description="Used to suggest related articles.",
+            json_schema_extra=widget("tags"),
+        ),
+    ] = []
+    cover: MediaItem | None = Field(
+        default=None, json_schema_extra={"mediaSpec": "article.cover"}
+    )
+    body: dict[str, Any] | None = Field(
+        default=None,
+        title="Article body",
+        description="Rich text. While it is filled in, it replaces the classic sections.",
+        json_schema_extra=widget("richtext"),
+    )
+    sections: Annotated[
+        list[PostSectionIn],
+        Field(max_length=40, title="Classic sections"),
+    ] = []
     published: bool = False
+
+    @field_validator("body")
+    @classmethod
+    def _safe_body(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return None if value is None else clean_document(value)
 
     @model_validator(mode="after")
     def _publishable(self) -> Self:
@@ -192,8 +232,10 @@ class PostPublic(CamelModel):
     category: str
     date: date
     excerpt: str
+    tags: list[str] = []
     cover: MediaItem
     sections: list[PostSectionPublic]
+    body: dict[str, Any] | None = None
 
 
 # --- skills -------------------------------------------------------------------
@@ -391,12 +433,16 @@ class MediaSignature(CamelModel):
     folder: str
     signature: str
     upload_url: str
+    # Signed: the browser must send it with the upload when present.
+    allowed_formats: str | None = None
 
 
 class MediaSignIn(CamelModel):
     """Optional path below the configured Cloudinary root folder."""
 
     folder: Annotated[str | None, Field(max_length=120)] = None
+    # A media requirements key; it decides the folder and the allowed formats.
+    spec: Annotated[str | None, Field(max_length=60)] = None
 
 
 class MediaRegister(CamelModel):
@@ -414,6 +460,8 @@ class MediaRegister(CamelModel):
     duration: float | None = None
     original_filename: Annotated[str, Field(max_length=300)] = ""
     alt: Line = ""
+    # The media requirements key the upload is for, if it fills a particular slot.
+    spec: Annotated[str | None, Field(max_length=60)] = None
 
 
 class MediaUpdate(CamelModel):
@@ -434,6 +482,8 @@ class MediaOut(CamelModel):
     alt: str
     original_filename: str
     created_at: datetime
+    # Advice from the requirements check, filled in right after an upload.
+    warnings: list[str] = []
 
 
 class MediaOrganizeOut(CamelModel):
@@ -465,13 +515,58 @@ class SectionSummary(CamelModel):
     group: str
     description: str
     updated_at: datetime | None
+    has_draft: bool = False
 
 
 class SectionDetail(SectionSummary):
     data: dict[str, object]
     schema_: dict[str, object] = Field(alias="schema")
+    # Unpublished changes, if any. `data` is always what visitors see.
+    draft: dict[str, object] | None = None
+    draft_updated_at: datetime | None = None
+
+
+class RevisionOut(CamelModel):
+    id: int
+    created_at: datetime
+    actor: str
+    data: dict[str, object]
+
+
+class ContentState(CamelModel):
+    """One item of a collection with its live content and any waiting draft."""
+
+    kind: str
+    id: int
+    # None for kinds without a published switch (skills).
+    published: bool | None
+    updated_at: datetime
+    live: dict[str, object]
+    draft: dict[str, object] | None = None
+    draft_updated_at: datetime | None = None
+    draft_actor: str = ""
+
+
+class ContentDraftSummary(CamelModel):
+    kind: str
+    id: int
+    updated_at: datetime
 
 
 class MediaUsage(CamelModel):
     where: str
     label: str
+    # published: live now; draft: awaiting publish; history: only an old version.
+    state: Literal["published", "draft", "history"] = "published"
+    # new: the redesigned site's v2 sections; classic: the old site's sections;
+    # both: projects, articles, experience and skills, which both sites show.
+    site: Literal["new", "classic", "both"] = "both"
+
+
+class MediaReplaceIn(CamelModel):
+    replacement_id: int
+
+
+class MediaReplaceOut(CamelModel):
+    # Where the old file was in use and now shows the new one.
+    replaced: list[MediaUsage]

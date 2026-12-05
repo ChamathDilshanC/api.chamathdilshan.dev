@@ -69,6 +69,15 @@ class Settings(BaseSettings):
     CLOUDINARY_FOLDER: str = "chamathdilshan.dev"
     # Must match the account's signature algorithm (Settings → Security).
     CLOUDINARY_SIGNATURE_ALGORITHM: str = "sha1"
+    # Deleting assets from the cleanup screen. Off until the owner approves it;
+    # planning (dry runs) works either way.
+    MEDIA_CLEANUP_ENABLED: bool = False
+    # Comma-separated public id prefixes the cleanup must never delete.
+    MEDIA_CLEANUP_PROTECT: str = ""
+    # Set only after the new site is live and the owner approves retiring the old
+    # one: files used by nothing but the old site's sections may then be planned
+    # for deletion. Until then those uses block a cleanup like any other.
+    MEDIA_CLASSIC_SITE_RETIRED: bool = False
 
     # --- Caching (CACHING.md §17) ---
     REDIS_URL: str = "redis://localhost:6379/0"
@@ -83,6 +92,14 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH_PER_MINUTE: int = 10
     RATE_LIMIT_CONTACT_PER_HOUR: int = 5
     RATE_LIMIT_CHAT_PER_HOUR: int = 20
+    RATE_LIMIT_CONTACT_TOTAL_PER_HOUR: int = 40
+    RATE_LIMIT_DOCUMENTS_PER_MINUTE: int = 60
+    RATE_LIMIT_ANALYTICS_PER_MINUTE: int = 120
+
+    # --- Analytics ---
+    ANALYTICS_RETENTION_DAYS: int = 400
+    # Days are counted where the owner lives (Sri Lanka, UTC+05:30).
+    ANALYTICS_UTC_OFFSET_MINUTES: int = 330
 
     # --- Observability ---
     LOG_LEVEL: str = "info"

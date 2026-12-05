@@ -23,6 +23,7 @@ from app.schemas.common import (
     Stat,
     widget,
 )
+from app.schemas.editorial import EDITORIAL_SECTIONS
 
 NavKey = Literal["home", "projects", "about", "journal", "contact"]
 HomeBlock = Literal[
@@ -411,4 +412,7 @@ _SPECS = [
                 ContactPage),
 ]
 
-SECTIONS: dict[str, SectionSpec] = {spec.key: spec for spec in _SPECS}
+SECTIONS: dict[str, SectionSpec] = {
+    spec.key: spec
+    for spec in [*_SPECS, *(SectionSpec(*entry) for entry in EDITORIAL_SECTIONS)]
+}

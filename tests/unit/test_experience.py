@@ -185,18 +185,27 @@ def test_protected_documents_upload_and_public_delivery(
     ]
     assert "publicId" not in public["documents"][0]
 
-    monkeypatch.setattr(
-        documents,
-        "delivery_url",
-        lambda _: "https://res.cloudinary.com/demo/image/authenticated/signed-document.png",
-    )
-    response = signed_in.get(
-        f"/api/experience/{experience_id}/documents/{document['id']}",
-        follow_redirects=False,
-    )
-    assert response.status_code == 307
-    assert response.headers["location"].endswith("signed-document.png")
-    assert response.headers["cache-control"] == "private, max-age=20"
+    async def fake_fetch(_: Any) -> tuple[bytes, str]:
+        return b"\x89PNG-test", "image/png"
+
+    monkeypatch.setattr(documents, "fetch", fake_fetch)
+    path = f"/api/experience/{experience_id}/documents/{document['id']}"
+    response = signed_in.get(path, follow_redirects=False)
+    # The bytes come from this API: no redirect, no Cloudinary address anywhere.
+    assert response.status_code == 200
+    assert response.content == b"\x89PNG-test"
+    assert response.headers["content-type"] == "image/png"
+    assert "location" not in response.headers
+    assert "cloudinary" not in str(response.headers).lower()
+    assert response.headers["cache-control"] == "private, max-age=60"
+    assert response.headers["content-security-policy"] == "default-src 'none'; sandbox"
     assert signed_in.get(
         f"/api/experience/{experience_id}/documents/not-a-real-document"
     ).status_code == 404
+
+    unpublished = signed_in.put(
+        f"/api/admin/experience/{experience_id}",
+        json=company(documents=[{**document, "label": "Service letter"}], published=False),
+    )
+    assert unpublished.status_code == 200, unpublished.text
+    assert signed_in.get(path).status_code == 404

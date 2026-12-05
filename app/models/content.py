@@ -4,7 +4,18 @@ and media."""
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    Date,
+    Float,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, JSONType, UTCDateTime, utcnow
@@ -52,6 +63,8 @@ class Project(Base):
     repositories: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
     featured: Mapped[bool] = mapped_column(Boolean, default=True)
     published: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    # Put away: hidden from the public and from the default admin list.
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     sort_order: Mapped[int] = mapped_column(Integer, default=0, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
@@ -121,6 +134,9 @@ class Post(Base):
     cover: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     # [{title, paragraphs: [...], images: [{url, alt}]}]
     sections: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    # Rich text document; while present it replaces `sections` on the new site.
+    body: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    tags: Mapped[list[str]] = mapped_column(JSONType, default=list, server_default=text("'[]'"))
     published: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
@@ -184,3 +200,81 @@ class Media(Base):
     alt: Mapped[str] = mapped_column(String(300), default="")
     original_filename: Mapped[str] = mapped_column(String(300), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class SectionDraft(Base):
+    """Unpublished changes to one section. Never served by the public API."""
+
+    __tablename__ = "section_drafts"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class SectionRevision(Base):
+    """A published version of a section, kept so it can be restored."""
+
+    __tablename__ = "section_revisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(64), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    # Who published it (the signed-in owner's address), as in the audit log.
+    actor: Mapped[str] = mapped_column(String(320), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ContentDraft(Base):
+    """Unpublished changes to one project, article, company or skill.
+
+    The live row keeps serving visitors until the draft is published.
+    """
+
+    __tablename__ = "content_drafts"
+
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    item_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    actor: Mapped[str] = mapped_column(String(320), default="")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class ContentRevision(Base):
+    """A published version of a project, article, company or skill."""
+
+    __tablename__ = "content_revisions"
+    __table_args__ = (Index("ix_content_revisions_item", "kind", "item_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    item_id: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    actor: Mapped[str] = mapped_column(String(320), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AnalyticsEvent(Base):
+    """One anonymous visitor event. Holds no address, cookie or personal data."""
+
+    __tablename__ = "analytics_events"
+    __table_args__ = (
+        Index("ix_analytics_events_day_kind", "day", "kind"),
+        Index("ix_analytics_events_visitor_at", "visitor", "at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(12))
+    path: Mapped[str] = mapped_column(String(300))
+    # Keyed hashes that change daily; they cannot be turned back into a person.
+    visitor: Mapped[str] = mapped_column(String(32))
+    session: Mapped[str] = mapped_column(String(32))
+    referrer: Mapped[str] = mapped_column(String(200), default="")
+    source: Mapped[str] = mapped_column(String(60), default="")
+    device: Mapped[str] = mapped_column(String(10), default="")
+    browser: Mapped[str] = mapped_column(String(30), default="")
+    country: Mapped[str] = mapped_column(String(2), default="")
+    target: Mapped[str] = mapped_column(String(300), default="")
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
