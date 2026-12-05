@@ -6,7 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, Response, status
 
-from app.core.http_cache import PUBLIC_CONTENT, apply_cache, no_store
+from app.core.http_cache import PUBLIC_FRESH, apply_cache, no_store
 from app.integrations.cloudinary import CloudinaryError
 from app.security import preview
 from app.security.deps import DB
@@ -29,9 +29,10 @@ async def _require_preview(db: DB, response: Response, token: str | None) -> Non
 
 
 def _cached(request: Request, response: Response, payload: Any) -> Any:
-    """Shared-cacheable response with an ETag; answers 304 when the client is current."""
+    """Public response that every cache must revalidate (never kept at Vercel's
+    edge, see PUBLIC_FRESH); answers 304 when the client's ETag is current."""
     body = json.dumps(payload, separators=(",", ":"), default=str).encode()
-    apply_cache(response, PUBLIC_CONTENT, body)
+    apply_cache(response, PUBLIC_FRESH, body)
     etag = response.headers.get("etag")
     if etag and request.headers.get("if-none-match") == etag:
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=dict(response.headers))

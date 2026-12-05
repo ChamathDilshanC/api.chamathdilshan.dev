@@ -22,25 +22,24 @@ def test_seed_defaults_are_valid_for_every_section() -> None:
         spec.model.model_validate(default_section(key))
 
 
-def test_public_reads_are_shared_cacheable_with_etag(client: TestClient) -> None:
+def test_public_reads_revalidate_with_etag(client: TestClient) -> None:
     res = client.get("/api/content")
-    assert res.headers["cache-control"].startswith("public, s-maxage=300")
+    assert res.headers["cache-control"] == "public, no-cache"
     etag = res.headers["etag"]
     again = client.get("/api/content", headers={"If-None-Match": etag})
     assert again.status_code == 304
 
 
-def test_public_reads_are_cached_by_vercels_cdn(client: TestClient) -> None:
-    # Keep public reads at the edge so a cold Vercel function does not delay
-    # every visitor. Admin edits become visible after the short edge TTL.
-    for path in ("/api/content", "/api/posts", "/api/skills",
-                 "/api/experience"):
+def test_public_reads_are_never_kept_at_vercels_edge(client: TestClient) -> None:
+    # The site rebuilds from these after every admin save; an edge copy made
+    # it rebuild from old content (the gallery kept removed projects).
+    for path in ("/api/content", "/api/posts", "/api/skills", "/api/experience"):
         res = client.get(path)
-        assert res.headers["vercel-cdn-cache-control"].startswith("public, s-maxage=300"), path
-        assert res.headers["cache-control"].startswith("public, s-maxage=300"), path
+        assert res.headers["vercel-cdn-cache-control"] == "no-store", path
+        assert "s-maxage" not in res.headers["cache-control"], path
         again = client.get(path, headers={"If-None-Match": res.headers["etag"]})
         assert again.status_code == 304
-        assert again.headers["vercel-cdn-cache-control"].startswith("public, s-maxage=300"), path
+        assert again.headers["vercel-cdn-cache-control"] == "no-store", path
 
 
 def test_project_reads_are_never_stored_at_the_edge(client: TestClient) -> None:
