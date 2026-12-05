@@ -53,26 +53,26 @@
       ],
       "portraits": {
         "hero": {
-          "url": "",
-          "alt": "Portrait of Chamath Dilshan in a black sweater",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/portrait-hero.jpg",
+          "alt": "Figure in a black bucket hat against a dark background",
           "focalX": null,
           "focalY": null
         },
         "about": {
-          "url": "",
-          "alt": "Portrait of Chamath Dilshan in a black sweater",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/portrait-about.jpg",
+          "alt": "Figure in a black hat looking up into the light",
           "focalX": null,
           "focalY": null
         },
         "quote": {
-          "url": "",
-          "alt": "Chamath Dilshan in violet light",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/portrait-quote.jpg",
+          "alt": "Shared laughter, live on air",
           "focalX": null,
           "focalY": null
         },
         "contact": {
-          "url": "",
-          "alt": "",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/portrait-contact.jpg",
+          "alt": "Portrait in a black hat",
           "focalX": null,
           "focalY": null
         },
@@ -493,8 +493,8 @@
     },
     "v2.home.statement": {
       "image": {
-        "url": "",
-        "alt": "A developer at a desk facing walls of code",
+        "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/home-statement.jpg",
+        "alt": "Release without restraint",
         "focalX": null,
         "focalY": null
       },
@@ -515,8 +515,8 @@
     },
     "v2.home.principles": {
       "image": {
-        "url": "",
-        "alt": "Chamath Dilshan standing with arms crossed",
+        "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/home-principles.jpg",
+        "alt": "Figure with a sculptural pearl headpiece",
         "focalX": null,
         "focalY": null
       },
@@ -546,17 +546,23 @@
         }
       ],
       "panelImage": {
-        "url": "",
-        "alt": "",
+        "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/home-principles-panel.jpg",
+        "alt": "Fragility drifting through dark water",
         "focalX": null,
         "focalY": null
       },
-      "panelStatement": "After launch I stay close — monitoring, tuning and extending what we shipped as the team grows."
+      "panelStatement": "After launch I stay close — monitoring, tuning and extending what we shipped as the team grows.",
+      "panelVideo": {
+        "kind": "video",
+        "url": "https://res.cloudinary.com/vmfn84y1/video/upload/chamathdilshan.dev/defaults/home-principles-panel-video.mp4",
+        "alt": "Fragility drifting through dark water",
+        "poster": null
+      }
     },
     "v2.home.settle": {
       "image": {
-        "url": "",
-        "alt": "",
+        "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/home-settle.jpg",
+        "alt": "Alone with the noise fading out",
         "focalX": null,
         "focalY": null
       },
@@ -587,7 +593,13 @@
           "label": "Module — A.4",
           "text": "CI/CD, monitoring, docs and a handover session, so the team keeps shipping long after launch day."
         }
-      ]
+      ],
+      "video": {
+        "kind": "video",
+        "url": "https://res.cloudinary.com/vmfn84y1/video/upload/chamathdilshan.dev/defaults/home-settle-video.mp4",
+        "alt": "Alone with the noise fading out",
+        "poster": null
+      }
     },
     "v2.home.selected-work": {
       "title": [
@@ -649,8 +661,8 @@
     },
     "v2.home.unknown": {
       "image": {
-        "url": "",
-        "alt": "Chamath Dilshan seated on a stool in a white tracksuit",
+        "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/home-unknown.jpg",
+        "alt": "Identity interrupted by signal noise",
         "focalX": null,
         "focalY": null
       },
@@ -670,8 +682,8 @@
       "intro": "I follow problems into parts of the stack that don’t have docs yet. Some reveal structure. Some collapse into noise.",
       "mono": "Work shaped by logs, traces and user reports. Each fix begins as a question and ends with a test that keeps it answered.",
       "secondImage": {
-        "url": "",
-        "alt": "Glass server blocks floating in a cloud",
+        "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/home-unknown-second.jpg",
+        "alt": "Falling patterns",
         "focalX": null,
         "focalY": null
       },

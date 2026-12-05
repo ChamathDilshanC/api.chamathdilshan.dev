@@ -210,7 +210,24 @@ def test_an_image_slot_may_stay_empty_but_never_holds_an_unsafe_url() -> None:
             FocalImage.model_validate({"url": bad})
 
 
-def test_the_default_editorial_content_ships_no_media() -> None:
+def test_default_media_lives_only_in_the_defaults_folder() -> None:
+    import re
+
     from app.services.sections import EDITORIAL_SEED_FILE
 
-    assert "res.cloudinary.com" not in EDITORIAL_SEED_FILE.read_text(encoding="utf-8")
+    seed = EDITORIAL_SEED_FILE.read_text(encoding="utf-8")
+    urls = re.findall(r"https://res\.cloudinary\.com/[^\"]+", seed)
+    assert urls, "the defaults should ship starter media"
+    assert all("/upload/chamathdilshan.dev/defaults/" in url for url in urls), urls
+
+
+def test_slot_videos_are_optional_and_validated() -> None:
+    from app.schemas.editorial import Principles, Settle
+
+    slots = ((Principles, "v2.home.principles", "panelVideo"), (Settle, "v2.home.settle", "video"))
+    for model, key, field in slots:
+        data = default_section(key)
+        assert data[field]["kind"] == "video"
+        model.model_validate({**data, field: None})
+        with pytest.raises(ValidationError):
+            model.model_validate({**data, field: {"kind": "video", "url": "javascript:alert(1)"}})
