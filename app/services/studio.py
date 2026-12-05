@@ -939,7 +939,8 @@ async def create_project(db: AsyncSession, data: CreateProjectFromDraftIn) -> Pr
         live_url=content.links.get("live") or None,
         repo_url=content.links.get("github"),
         featured=False,
-        published=bool(data.publish and media),
+        # Images are optional; the owner can add them to the project later.
+        published=bool(data.publish),
         template=data.template,
         template_config={"mediaLayout": data.media_layout},
         studio_content=content.model_dump(mode="json", by_alias=True),

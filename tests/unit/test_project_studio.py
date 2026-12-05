@@ -198,7 +198,8 @@ def test_generated_text_removes_markdown_table_artifacts() -> None:
 
 
 @pytest.mark.asyncio
-async def test_studio_project_maps_rich_content_to_legacy_fields() -> None:
+@pytest.mark.parametrize("publish", [False, True])
+async def test_studio_project_maps_rich_content_to_legacy_fields(publish: bool) -> None:
     analysis = RepositoryAnalysis(
         repository=RepositorySummary(
             owner="owner",
@@ -295,7 +296,7 @@ async def test_studio_project_maps_rich_content_to_legacy_fields() -> None:
             CreateProjectFromDraftIn(
                 draft_id=draft_id,
                 content=content,
-                publish=False,
+                publish=publish,
             ),
         )
 
@@ -304,7 +305,10 @@ async def test_studio_project_maps_rich_content_to_legacy_fields() -> None:
         assert project.explore == content.case_study["approach"]
         assert project.results == [{"label": "Verified outcome 1", "value": "Result"}]
         assert project.live_url == "https://demo.example"
-        assert project.published is False
+        # No media was chosen: the project still publishes when asked to, and
+        # its images can be added later.
+        assert project.published is publish
+        assert project.thumbnail is None and project.gallery == []
         assert project.studio_content["architecture"] == content.model_dump(
             mode="json", by_alias=True
         )["architecture"]
