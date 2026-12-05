@@ -239,6 +239,30 @@ _SPECS: tuple[MediaSpec, ...] = (
         mobile="Tablets crop it to about 1:1 and phones to about 2:5, from the centre.",
     ),
     _image(
+        "home.selected-cover",
+        "Selected work, right image (top)",
+        "Top half of the right side of the lime Selected work section.",
+        (2400, 1600),
+        # No enforced minimum, as for the hero: the owner may use any photo; a
+        # small one gets the "Recommended size" advice instead.
+        (0, 0),
+        (3, 2),
+        _COVER + " Desktop shows about 3:2 to 2:1; tablets about 3:1.",
+        "portfolio-v2/home/sections",
+        mobile="Phones show a band of about 2:1; keep the subject central.",
+    ),
+    _image(
+        "home.selected-detail",
+        "Selected work, right image (bottom)",
+        "Bottom half of the right side of the lime Selected work section.",
+        (2400, 1600),
+        (0, 0),
+        (3, 2),
+        _COVER + " Desktop shows about 3:2 to 2:1; tablets about 3:1.",
+        "portfolio-v2/home/sections",
+        mobile="Phones show a band of about 2:1; keep the subject central.",
+    ),
+    _image(
         "home.unknown",
         "Debugging split image",
         "Tall image in the “debugging the unknown” split.",

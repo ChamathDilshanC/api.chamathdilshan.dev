@@ -206,7 +206,32 @@ class SelectedWork(CamelModel):
     label: Two
     statement: Two
     body: Copy
-    project_slugs: Annotated[list[ProjectRef], Field(max_length=6, title="Projects, in order")]
+    cover_image: Annotated[
+        FocalImage,
+        Field(
+            title="Right image (top)",
+            description="Fills the top of the right side. Empty: the first project's cover.",
+            json_schema_extra=_slot("home.selected-cover"),
+        ),
+    ] = FocalImage(url="")
+    detail_image: Annotated[
+        FocalImage,
+        Field(
+            title="Right image (bottom)",
+            description="Fills the bottom of the right side. Empty: the first project's "
+            "first gallery image.",
+            json_schema_extra=_slot("home.selected-detail"),
+        ),
+    ] = FocalImage(url="")
+    project_slugs: Annotated[
+        list[ProjectRef],
+        Field(
+            max_length=6,
+            title="Projects, in order",
+            description="The first three show as thumbnails with their title, summary and a "
+            "link to the case study.",
+        ),
+    ]
     placeholders: Annotated[
         list[MediaItem],
         _placeholders(5, "the three thumbnails, then the large cover and the detail image."),
