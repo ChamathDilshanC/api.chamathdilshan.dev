@@ -58,13 +58,13 @@ class SlotVideo(CamelModel):
 
 
 def _placeholders(count: int, order: str) -> object:
-    """A list of stand-in images/videos for a block whose media comes from projects."""
+    """The section's own images/videos, shown wherever the owner chose no project."""
     return Field(
         max_length=count,
-        title="Placeholder media",
+        title="Section images",
         description=(
-            "Shown until projects fill these spots; a project's own image replaces its "
-            f"placeholder. Order: {order}"
+            "Shown in every spot without a chosen project (pick projects above to show "
+            f"theirs instead); publishing a project never changes them. Order: {order}"
         ),
         json_schema_extra=widget("gallery", mediaSpec="project.gallery"),
     )
