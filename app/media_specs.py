@@ -100,10 +100,15 @@ _SPECS: tuple[MediaSpec, ...] = (
         "Home hero portrait",
         "Dark, plain-background portrait behind the giant name on the first screen.",
         (2000, 2500),
-        (1200, 1500),
+        # No enforced minimum: the hero is drawn at full height on any shape
+        # (frontend #82), so the owner may upload a photo of any size. A small
+        # one still gets the "Recommended size" warning, because it is shown
+        # across the whole first screen and may look soft.
+        (0, 0),
         (4, 5),
-        "Desktop and tablet show the full height, pinned to the right; the left stays dark "
-        "for the name. A wider photo is cropped from the left, never stretched.",
+        "Any size and shape is accepted. Desktop and tablet show the full height, pinned to "
+        "the right; the left stays dark for the name. A wider photo is cropped from the left, "
+        "never stretched.",
         "portfolio-v2/home/hero",
         recommended_kb=1200,
         focal_point="Keep the face in the upper half. Use a black background so the photo's "

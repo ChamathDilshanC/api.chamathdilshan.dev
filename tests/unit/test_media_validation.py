@@ -262,3 +262,22 @@ def test_an_image_cannot_fill_a_video_slot(signed_in: TestClient, cloudinary_fak
     res = signed_in.post("/api/admin/media", json=upload(spec="video.landscape"))
     assert res.status_code == 422
     assert "accepts video files" in res.json()["detail"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("size", "advice"),
+    [
+        ((640, 800), "Recommended size"),
+        ((1080, 1080), "Aspect ratio"),
+        ((3000, 1200), "Aspect ratio"),
+        ((900, 2400), "Aspect ratio"),
+    ],
+)
+def test_the_hero_portrait_accepts_any_size(
+    signed_in: TestClient, cloudinary_fake: Any, size: tuple[int, int], advice: str
+) -> None:
+    width, height = size
+    cloudinary_fake.assets["chamathdilshan.dev/shot"] = {"width": width, "height": height}
+    res = signed_in.post("/api/admin/media", json=upload(spec="profile.hero"))
+    assert res.status_code == 201, res.text
+    assert any(advice in warning for warning in res.json()["warnings"])
