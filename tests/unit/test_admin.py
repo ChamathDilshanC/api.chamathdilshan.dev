@@ -117,11 +117,12 @@ def test_project_slugs_stay_unique(signed_in: TestClient) -> None:
     assert (first["slug"], second["slug"]) == ("aegis-zero", "aegis-zero-2")
 
 
-def test_project_needs_a_thumbnail_to_publish(signed_in: TestClient) -> None:
-    res = signed_in.post("/api/admin/projects", json=project(thumbnail=None))
-    assert res.status_code == 422
-    draft = signed_in.post("/api/admin/projects", json=project(thumbnail=None, published=False))
-    assert draft.status_code == 201
+def test_project_publishes_without_images(signed_in: TestClient) -> None:
+    res = signed_in.post("/api/admin/projects", json=project(thumbnail=None, hero=None))
+    assert res.status_code == 201 and res.json()["published"] is True
+    public = signed_in.get("/api/projects/aegis-zero").json()
+    assert public["thumbnail"] is None and public["hero"] is None
+    assert [p["slug"] for p in signed_in.get("/api/projects").json()] == ["aegis-zero"]
 
 
 def test_project_hero_falls_back_to_thumbnail(signed_in: TestClient) -> None:

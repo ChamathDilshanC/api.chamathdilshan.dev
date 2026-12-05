@@ -71,11 +71,14 @@ def to_out(row: Project) -> ProjectOut:
 
 
 def to_public(row: Project) -> dict[str, Any] | None:
-    """Public shape. Projects without a thumbnail are never shown."""
-    if not row.thumbnail:
-        return None
-    hero = row.hero or {"kind": "image", "url": row.thumbnail["url"],
-                        "alt": row.thumbnail.get("alt", ""), "poster": None}
+    """Public shape. Images are optional: the hero falls back to the thumbnail,
+    and a project with neither is still shown (the site draws empty frames)."""
+    thumbnail = row.thumbnail if row.thumbnail and row.thumbnail.get("url") else None
+    hero = row.hero or (
+        {"kind": "image", "url": thumbnail["url"], "alt": thumbnail.get("alt", ""), "poster": None}
+        if thumbnail
+        else None
+    )
     model = ProjectPublic.model_validate(
         {
             "slug": row.slug,
@@ -83,7 +86,7 @@ def to_public(row: Project) -> dict[str, Any] | None:
             "category": row.category,
             "year": row.year,
             "summary": row.summary,
-            "thumbnail": row.thumbnail,
+            "thumbnail": thumbnail,
             "hero": hero,
             "intro": row.intro,
             "discover": row.discover,

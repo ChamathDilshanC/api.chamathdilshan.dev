@@ -93,10 +93,10 @@ class ProjectIn(CamelModel):
 
     @model_validator(mode="after")
     def _publishable(self) -> Self:
+        # Images are optional: a project may go live with only its words (for
+        # example straight from a GitHub import) and get its pictures later.
         if self.archived:
             self.published = False
-        if self.published and self.thumbnail is None:
-            raise ValueError("Add a thumbnail before publishing the project.")
         return self
 
 
@@ -114,8 +114,9 @@ class ProjectPublic(CamelModel):
     category: str
     year: str
     summary: str
-    thumbnail: ImageRef
-    hero: MediaItem
+    # None until the owner adds images; the site then shows empty frames.
+    thumbnail: ImageRef | None = None
+    hero: MediaItem | None = None
     intro: str
     discover: str
     explore: str
