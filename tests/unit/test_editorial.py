@@ -197,3 +197,20 @@ def test_work_page_offers_only_fields_the_page_draws() -> None:
         SECTIONS["v2.page.thoughts"].model.model_validate(
             {**default_section("v2.page.thoughts"), "statement": None}
         )
+
+
+def test_an_image_slot_may_stay_empty_but_never_holds_an_unsafe_url() -> None:
+    from app.schemas.editorial import FocalImage
+
+    assert FocalImage.model_validate({"url": ""}).url == ""
+    assert FocalImage.model_validate({"url": "   "}).url == ""  # whitespace is stripped
+    assert FocalImage.model_validate({"url": "https://res.cloudinary.com/demo/a.jpg"}).url
+    for bad in ("javascript:alert(1)", "data:image/png;base64,AA", "//evil.example/a.jpg"):
+        with pytest.raises(ValidationError):
+            FocalImage.model_validate({"url": bad})
+
+
+def test_the_default_editorial_content_ships_no_media() -> None:
+    from app.services.sections import EDITORIAL_SEED_FILE
+
+    assert "res.cloudinary.com" not in EDITORIAL_SEED_FILE.read_text(encoding="utf-8")

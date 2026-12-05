@@ -47,6 +47,16 @@ def _check_external_url(value: str) -> str:
 
 
 MediaUrl = Annotated[str, Field(max_length=1000), AfterValidator(_check_media_url)]
+
+
+def _check_optional_media_url(value: str) -> str:
+    """Like `_check_media_url`, but an empty string means "no file chosen yet"."""
+    return value if value == "" else _check_media_url(value)
+
+
+# An image slot that may stay empty until the owner uploads a file: the public
+# site draws the slot's background colour instead of a broken image.
+OptionalMediaUrl = Annotated[str, Field(max_length=1000), AfterValidator(_check_optional_media_url)]
 ImageUrl = Annotated[MediaUrl, Field(json_schema_extra=widget("image"))]
 # A brand logo picked from theSVG by name in the admin
 # (https://thesvg.org/icons/{slug}/{variant}.svg); any other image URL works too.

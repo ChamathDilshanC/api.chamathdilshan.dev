@@ -22,6 +22,7 @@ from app.schemas.common import (
     Line,
     LongCopy,
     MediaUrl,
+    OptionalMediaUrl,
     Short,
     widget,
 )
@@ -30,9 +31,12 @@ ACCENT = "Wrap words in [[double brackets]] to colour them lime."
 
 
 class FocalImage(CamelModel):
-    """An image with alt text and an optional focal point for cropping."""
+    """An image with alt text and an optional focal point for cropping.
 
-    url: MediaUrl
+    `url` may be empty: the slot is not filled yet and the site leaves it blank.
+    """
+
+    url: OptionalMediaUrl
     alt: Annotated[str, Field(max_length=300, description="Leave empty if purely decorative.")] = ""
     focal_x: Annotated[float, Field(ge=0, le=100)] | None = None
     focal_y: Annotated[float, Field(ge=0, le=100)] | None = None
