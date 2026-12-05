@@ -250,3 +250,27 @@ def test_project_blocks_ship_placeholders_that_can_be_cleared() -> None:
             model.model_validate({**data, "placeholders": too_many})
     spotlight = default_section("v2.home.spotlight")["placeholders"]
     assert spotlight[1]["kind"] == "video" and spotlight[1]["poster"]
+
+
+def test_selected_work_right_images_are_optional_owner_slots() -> None:
+    from app.schemas.editorial import SelectedWork
+
+    data = default_section("v2.home.selected-work")
+    # Content saved before the fields existed still loads, with empty slots.
+    old = {k: v for k, v in data.items() if k not in ("coverImage", "detailImage")}
+    loaded = SelectedWork.model_validate(old)
+    assert loaded.cover_image.url == "" and loaded.detail_image.url == ""
+    image = "https://res.cloudinary.com/demo/image/upload/v1/chamathdilshan.dev/cover.jpg"
+    chosen = SelectedWork.model_validate({**data, "coverImage": {"url": image, "alt": "Desk"}})
+    assert chosen.cover_image.url == image
+    with pytest.raises(ValidationError):
+        SelectedWork.model_validate({**data, "detailImage": {"url": "javascript:alert(1)"}})
+    props = SelectedWork.model_json_schema(by_alias=True)["properties"]
+    slots = (("coverImage", "home.selected-cover"), ("detailImage", "home.selected-detail"))
+    for field, spec in slots:
+        assert spec in MEDIA_SPECS
+        assert spec in str(props[field])
+    # Any size is accepted; a small file is only advised against.
+    facts = MediaFacts("image", "jpg", 9_000, 300, 200)
+    small = check_media(MEDIA_SPECS["home.selected-cover"], facts)
+    assert small.errors == [] and small.warnings
