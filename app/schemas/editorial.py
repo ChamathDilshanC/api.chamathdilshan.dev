@@ -22,6 +22,7 @@ from app.schemas.common import (
     Line,
     LongCopy,
     MediaUrl,
+    OptionalMediaUrl,
     Short,
     widget,
 )
@@ -30,12 +31,29 @@ ACCENT = "Wrap words in [[double brackets]] to colour them lime."
 
 
 class FocalImage(CamelModel):
-    """An image with alt text and an optional focal point for cropping."""
+    """An image with alt text and an optional focal point for cropping.
 
-    url: MediaUrl
+    `url` may be empty: the slot is not filled yet and the site leaves it blank.
+    """
+
+    url: OptionalMediaUrl
     alt: Annotated[str, Field(max_length=300, description="Leave empty if purely decorative.")] = ""
     focal_x: Annotated[float, Field(ge=0, le=100)] | None = None
     focal_y: Annotated[float, Field(ge=0, le=100)] | None = None
+
+
+class SlotVideo(CamelModel):
+    """An optional looping video laid over a block's image (which stays its still frame).
+
+    Plays muted and looped; visitors who prefer reduced motion see the still image.
+    """
+
+    model_config = ConfigDict(json_schema_extra=widget("media", mediaSpec="video.landscape"))
+
+    kind: Literal["video"] = "video"
+    url: MediaUrl
+    alt: Annotated[str, Field(max_length=300, description="Describes the video.")] = ""
+    poster: MediaUrl | None = None
 
 
 def _slot(spec: str) -> dict[str, object]:
@@ -148,11 +166,19 @@ class Principles(CamelModel):
     panel_title: Three
     cards: Annotated[list[Labeled], Field(max_length=4)]
     panel_image: Annotated[FocalImage, Field(json_schema_extra=_slot("home.principles-panel"))]
+    panel_video: Annotated[
+        SlotVideo | None,
+        Field(description="Optional. Plays over the panel image, which stays its still frame."),
+    ] = None
     panel_statement: Copy
 
 
 class Settle(CamelModel):
     image: Annotated[FocalImage, Field(json_schema_extra=_slot("home.settle"))]
+    video: Annotated[
+        SlotVideo | None,
+        Field(description="Optional. Desktop plays it beside the band image, its still frame."),
+    ] = None
     tag: Short
     title: Two
     subline: Two
