@@ -7,12 +7,12 @@ sections, which the current production site keeps using.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-05
+@lastModified 2026-12-06
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, ConfigDict, Field
+from pydantic import AfterValidator, ConfigDict, Field, model_validator
 
 from app.schemas.common import (
     CamelModel,
@@ -209,18 +209,10 @@ class SelectedWork(CamelModel):
     cover_image: Annotated[
         FocalImage,
         Field(
-            title="Right image (top)",
-            description="Fills the top of the right side. Empty: the first project's cover.",
+            title="Right image",
+            description="One picture for the whole right side: its top and bottom halves "
+            "slide together as the section comes into view. Empty: the first project's cover.",
             json_schema_extra=_slot("home.selected-cover"),
-        ),
-    ] = FocalImage(url="")
-    detail_image: Annotated[
-        FocalImage,
-        Field(
-            title="Right image (bottom)",
-            description="Fills the bottom of the right side. Empty: the first project's "
-            "first gallery image.",
-            json_schema_extra=_slot("home.selected-detail"),
         ),
     ] = FocalImage(url="")
     project_slugs: Annotated[
@@ -234,8 +226,21 @@ class SelectedWork(CamelModel):
     ]
     placeholders: Annotated[
         list[MediaItem],
-        _placeholders(5, "the three thumbnails, then the large cover and the detail image."),
+        _placeholders(5, "the three thumbnails, then the right-side image (a fifth is unused)."),
     ] = []
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_bottom_image(cls, data: Any) -> Any:
+        """Lets content saved with the former separate bottom image load.
+
+        The right side now shows one image split across its two frames, so the
+        old `detailImage` is dropped on load (its file stays in the media
+        library). Without this, `extra="forbid"` would reject that content.
+        """
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k not in ("detailImage", "detail_image")}
+        return data
 
 
 class Archive(CamelModel):

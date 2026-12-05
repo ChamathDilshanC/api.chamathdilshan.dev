@@ -252,24 +252,31 @@ def test_project_blocks_ship_placeholders_that_can_be_cleared() -> None:
     assert spotlight[1]["kind"] == "video" and spotlight[1]["poster"]
 
 
-def test_selected_work_right_images_are_optional_owner_slots() -> None:
+def test_selected_work_right_image_is_one_optional_owner_slot() -> None:
     from app.schemas.editorial import SelectedWork
 
     data = default_section("v2.home.selected-work")
-    # Content saved before the fields existed still loads, with empty slots.
-    old = {k: v for k, v in data.items() if k not in ("coverImage", "detailImage")}
+    # Content saved before the field existed still loads, with an empty slot.
+    old = {k: v for k, v in data.items() if k != "coverImage"}
     loaded = SelectedWork.model_validate(old)
-    assert loaded.cover_image.url == "" and loaded.detail_image.url == ""
+    assert loaded.cover_image.url == ""
     image = "https://res.cloudinary.com/demo/image/upload/v1/chamathdilshan.dev/cover.jpg"
     chosen = SelectedWork.model_validate({**data, "coverImage": {"url": image, "alt": "Desk"}})
     assert chosen.cover_image.url == image
     with pytest.raises(ValidationError):
-        SelectedWork.model_validate({**data, "detailImage": {"url": "javascript:alert(1)"}})
+        SelectedWork.model_validate({**data, "coverImage": {"url": "javascript:alert(1)"}})
+    # Content saved with the former separate bottom image still loads; the
+    # bottom image is dropped, the top one kept.
+    bottom = {"url": image.replace("cover", "detail"), "alt": "Hand"}
+    legacy = SelectedWork.model_validate(
+        {**data, "coverImage": {"url": image, "alt": "Desk"}, "detailImage": bottom}
+    )
+    assert legacy.cover_image.url == image
+    assert "detailImage" not in legacy.model_dump(by_alias=True)
     props = SelectedWork.model_json_schema(by_alias=True)["properties"]
-    slots = (("coverImage", "home.selected-cover"), ("detailImage", "home.selected-detail"))
-    for field, spec in slots:
-        assert spec in MEDIA_SPECS
-        assert spec in str(props[field])
+    assert "detailImage" not in props
+    assert "home.selected-cover" in MEDIA_SPECS and "home.selected-detail" not in MEDIA_SPECS
+    assert "home.selected-cover" in str(props["coverImage"])
     # Any size is accepted; a small file is only advised against.
     facts = MediaFacts("image", "jpg", 9_000, 300, 200)
     small = check_media(MEDIA_SPECS["home.selected-cover"], facts)

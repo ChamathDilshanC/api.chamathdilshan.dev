@@ -8,7 +8,7 @@ mandatory rules before an upload is recorded.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-05
+@lastModified 2026-12-06
 """
 
 from dataclasses import dataclass
@@ -240,27 +240,18 @@ _SPECS: tuple[MediaSpec, ...] = (
     ),
     _image(
         "home.selected-cover",
-        "Selected work, right image (top)",
-        "Top half of the right side of the lime Selected work section.",
-        (2400, 1600),
+        "Selected work, right image",
+        "The whole right side of the lime Selected work section. Its top and bottom "
+        "halves slide in from opposite ends and meet in the middle.",
+        (2400, 2400),
         # No enforced minimum, as for the hero: the owner may use any photo; a
         # small one gets the "Recommended size" advice instead.
         (0, 0),
-        (3, 2),
-        _COVER + " Desktop shows about 3:2 to 2:1; tablets about 3:1.",
+        (1, 1),
+        _COVER + " Desktop shows about 3:4 to 1:1; tablets about 3:2. Keep the subject "
+        "clear of the middle line, where the two halves meet.",
         "portfolio-v2/home/sections",
-        mobile="Phones show a band of about 2:1; keep the subject central.",
-    ),
-    _image(
-        "home.selected-detail",
-        "Selected work, right image (bottom)",
-        "Bottom half of the right side of the lime Selected work section.",
-        (2400, 1600),
-        (0, 0),
-        (3, 2),
-        _COVER + " Desktop shows about 3:2 to 2:1; tablets about 3:1.",
-        "portfolio-v2/home/sections",
-        mobile="Phones show a band of about 2:1; keep the subject central.",
+        mobile="Phones show about 1:1; keep the subject central.",
     ),
     _image(
         "home.unknown",
