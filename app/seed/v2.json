@@ -511,6 +511,44 @@
         "mediqueue",
         "framelo",
         "spendsight-mobile-application"
+      ],
+      "placeholders": [
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/gallery-1.jpg",
+          "alt": "A pause between departures",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/gallery-2.jpg",
+          "alt": "Concealment as a form of power",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/gallery-3.jpg",
+          "alt": "Quiet strength in full bloom",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/gallery-4.jpg",
+          "alt": "Discipline, held in motion",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/gallery-5.jpg",
+          "alt": "Caught between who you were and who remains",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/gallery-6.jpg",
+          "alt": "Silence shaped into form",
+          "poster": null
+        }
       ]
     },
     "v2.home.principles": {
@@ -619,6 +657,38 @@
         "main-docmind-ai",
         "vibenet-main",
         "nexuscart-microservices-monorepo"
+      ],
+      "placeholders": [
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/featured-thumb-1.jpg",
+          "alt": "",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/featured-thumb-2.jpg",
+          "alt": "",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/featured-thumb-3.jpg",
+          "alt": "",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/featured-cover.jpg",
+          "alt": "Signal breaking its own frame, part 1",
+          "poster": null
+        },
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/featured-detail.jpg",
+          "alt": "Signal breaking its own frame, part 2",
+          "poster": null
+        }
       ]
     },
     "v2.home.archive": {
@@ -743,7 +813,21 @@
         "Document",
         "intelligence"
       ],
-      "code": "RAG"
+      "code": "RAG",
+      "placeholders": [
+        {
+          "kind": "image",
+          "url": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/spotlight-cover.jpg",
+          "alt": "Layers finding their balance",
+          "poster": null
+        },
+        {
+          "kind": "video",
+          "url": "https://res.cloudinary.com/vmfn84y1/video/upload/chamathdilshan.dev/defaults/spotlight-video.mp4",
+          "alt": "Fragility drifting through dark water",
+          "poster": "https://res.cloudinary.com/vmfn84y1/image/upload/chamathdilshan.dev/defaults/spotlight-poster.jpg"
+        }
+      ]
     },
     "v2.home.testimonials": {
       "heading": [
