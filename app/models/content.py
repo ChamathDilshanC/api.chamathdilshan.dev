@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -144,6 +145,10 @@ class Post(Base):
 
 class Skill(Base):
     __tablename__ = "skills"
+    # One skill per name, ignoring case ("React" and "react" are the same
+    # skill). The services check first and answer 409; this index is the
+    # guarantee against races and writes that bypass them (migration 0012).
+    __table_args__ = (Index("uq_skills_name_lower", func.lower(text("name")), unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(60))

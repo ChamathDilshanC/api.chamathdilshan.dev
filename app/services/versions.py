@@ -60,7 +60,9 @@ async def _write_experience(_: AsyncSession, row: Any, data: Any) -> None:
     experience.write(row, data)
 
 
-async def _write_skill(_: AsyncSession, row: Any, data: Any) -> None:
+async def _write_skill(db: AsyncSession, row: Any, data: Any) -> None:
+    # Publishing a draft renames a skill too: same uniqueness rule as a save.
+    await skills.ensure_unique_name(db, data.name, exclude_id=row.id)
     skills.write(row, data)
 
 

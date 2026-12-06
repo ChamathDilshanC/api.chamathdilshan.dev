@@ -57,6 +57,10 @@ Preview routes need header `X-Preview-Token` and are never cached.
 | `GET /api/admin/system` | Live checks. "Page revalidation" sends the site a no-op request with the shared secret: `ok`, or `error` naming HTTP 403 when `CACHE_REVALIDATE_SECRET` differs between the two projects |
 | `POST /api/admin/system/cache/refresh` | Drops every public entry in Redis (`content`, `projects`, `blog`, `skills`, `experience`) and revalidates the site, then audit-logs `cache.refresh`. For content changed outside the admin (scripts, restored backups, SQL). Returns `{redis, site}` as `ok`, `error` or `skipped`; a Preview deployment never touches production |
 
+Skill names are unique ignoring case and surrounding whitespace: `POST`/`PUT /api/admin/skills`
+and publishing a skill draft answer 409 `A skill named "…" already exists.` A unique index on
+`lower(name)` (migration 0012) backs this up for races and direct writes.
+
 Every admin create, update, delete and publish already flushes its own tags after the
 commit: Redis first, then the site's `/api/revalidate`. A refused or failed revalidation is
 logged and never fails the save.
