@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     CACHE_REVALIDATE_SECRET: str = ""
     CDN_PURGE_URL: str = ""
     CDN_PURGE_TOKEN: str = ""
+    # Set by Vercel on every deployment: "production", "preview" or "development".
+    # It scopes cache keys, so a Preview deployment sharing the Redis database
+    # can never read, overwrite or invalidate Production entries.
+    VERCEL_ENV: str = ""
 
     # --- Rate limiting (SECURITY.md §20) ---
     RATE_LIMIT_AUTH_PER_MINUTE: int = 10
@@ -139,6 +143,20 @@ class Settings(BaseSettings):
         if self.is_production:
             return "https://chamathdilshan.com"
         return self.NEXT_APP_URL.rstrip("/")
+
+    @property
+    def cache_scope(self) -> str:
+        """The deployment the cache belongs to (Vercel's environment, else APP_ENV)."""
+        return (self.VERCEL_ENV or self.APP_ENV).strip().lower() or "development"
+
+    @property
+    def is_vercel_preview(self) -> bool:
+        return self.VERCEL_ENV.strip().lower() == "preview"
+
+    @property
+    def is_deployed(self) -> bool:
+        """Running on Vercel or in production: Redis must be reached over TLS."""
+        return bool(self.VERCEL_ENV.strip()) or self.is_production
 
     @property
     def is_production(self) -> bool:

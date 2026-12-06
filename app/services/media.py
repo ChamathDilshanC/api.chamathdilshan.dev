@@ -5,7 +5,7 @@ validated against what Cloudinary detected, and protected while content uses the
 
 @author ChamathDilshanC
 @created 2026-09-07
-@lastModified 2026-12-05
+@lastModified 2026-12-06
 """
 
 import json
@@ -536,4 +536,10 @@ async def organize(db: AsyncSession) -> MediaOrganizeOut:
         await _repoint(db, *swap)
         moved += 1
     await db.commit()
+    if moved:
+        # Published sections and items now carry new URLs: drop the cached copies
+        # so the site never links to the files' old (renamed) addresses.
+        await flush_content(
+            tags=["content", "projects", "blog", "skills", "experience"], paths=PUBLIC_PATHS
+        )
     return MediaOrganizeOut(moved=moved, skipped=skipped, shared=shared, failed=failed)
