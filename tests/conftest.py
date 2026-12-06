@@ -36,6 +36,7 @@ OWNER = "chamathdilshan.dev@gmail.com"
 def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "APP_ENV", "test")
     monkeypatch.setattr(settings, "CACHE_ENABLED", False)
+    monkeypatch.setattr(settings, "VERCEL_ENV", "")
     monkeypatch.setattr(settings, "CACHE_REVALIDATE_SECRET", "")
     monkeypatch.setattr(settings, "ALLOWED_ORIGINS", ORIGIN)
     monkeypatch.setattr(settings, "NEXT_APP_URL", ORIGIN)

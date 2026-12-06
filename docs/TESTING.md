@@ -46,7 +46,7 @@ Without `MIGRATION_DATABASE_URL` the migration test is skipped, never passed.
 | Cloudinary image and video upload, restore drill, deletion | Blocked | Needs a separate test product environment and its key pair (see `CLOUDINARY.md`) |
 | Google sign-in | Blocked | Needs an OAuth client with a localhost redirect and a test Google account |
 | Email codes and contact delivery | Blocked | Needs a Resend test key and a test inbox. Contact goes through the backend to a stand-in mailer in e2e |
-| Redis cache | Blocked | No Redis here; the suites run with `CACHE_ENABLED=false` |
+| Redis cache | Passed (stand-in) | `test_redis_cache.py` runs the cache against an in-memory Redis: hit, miss, expiry, tag invalidation, saves during a load, stampedes, outages, Preview isolation, TLS and response headers. Other suites run with `CACHE_ENABLED=false` |
 
 ## Services
 

@@ -6,10 +6,11 @@ never include credentials, addresses or raw error text.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-06
 """
 
 import logging
+import time
 
 import httpx
 from redis.exceptions import RedisError
@@ -47,14 +48,28 @@ async def _database(db: AsyncSession) -> CheckOut:
 
 
 async def _cache() -> CheckOut:
+    # Reports TLS, the key scope and the round trip; never the URL, which
+    # carries the password.
+    if settings.CACHE_ENABLED and settings.is_deployed and not cache.redis_url_is_tls():
+        return CheckOut(
+            id="cache", label="Cache", status="error", detail="REDIS_URL is not TLS; cache off."
+        )
     redis = cache.get_redis()
     if redis is None:
         return CheckOut(id="cache", label="Cache", status="not_configured", detail="Disabled.")
+    transport = "TLS" if cache.redis_url_is_tls() else "no TLS"
     try:
+        started = time.perf_counter()
         await redis.ping()
+        ms = (time.perf_counter() - started) * 1000
     except (RedisError, OSError):
         return CheckOut(id="cache", label="Cache", status="error", detail="Redis did not answer.")
-    return CheckOut(id="cache", label="Cache", status="ok", detail="Redis answered.")
+    return CheckOut(
+        id="cache",
+        label="Cache",
+        status="ok",
+        detail=f"Redis answered in {ms:.0f} ms over {transport}; scope {settings.cache_scope}.",
+    )
 
 
 async def _cloudinary() -> CheckOut:

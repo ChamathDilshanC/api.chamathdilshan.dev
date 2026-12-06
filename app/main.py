@@ -20,6 +20,7 @@ from app.api.content.routes import router as public_router
 from app.core.config import settings
 from app.core.db import dispose_engine
 from app.core.http_cache import no_store
+from app.core.response_headers import ResponseHeaders
 from app.security.tokens import session_secret
 
 logging.basicConfig(level=settings.LOG_LEVEL.upper())
@@ -78,6 +79,9 @@ app.add_middleware(
     allow_headers=["Content-Type", "If-None-Match"],
     max_age=600,
 )
+# Outermost of ours: no-store on admin/auth answers (errors included) and an
+# X-Cache header on public reads.
+app.add_middleware(ResponseHeaders)
 
 
 @app.get("/")
