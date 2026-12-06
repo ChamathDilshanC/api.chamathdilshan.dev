@@ -3,7 +3,7 @@
 @description Environment variables, release order and rollback.
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-05
+@lastModified 2026-12-07
 -->
 
 # Environment and deployment
@@ -21,6 +21,13 @@
 
 The frontend needs `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL` and
 `CACHE_REVALIDATE_SECRET` (matching the API). `ALLOWED_ORIGINS` on the API must list the site.
+
+`CACHE_REVALIDATE_SECRET` must be byte-identical on both Vercel projects. Both are stored as
+sensitive, so `vercel env pull` cannot read them back: a local `.env.vercel` may hold an
+older value, and the site then answers a local script's revalidation with HTTP 403 while
+production publishes keep working. Check the real pair in the admin (Integrations, "Page
+revalidation"), not from a local file. After changing content outside the admin, use the
+admin's "Refresh caches": it runs on the API with the production secret and Redis.
 A preview deployment on another host needs its origin allowed and its API host in the CSP.
 
 ## Release order (each step needs approval)

@@ -54,6 +54,7 @@ from app.schemas.entities import (
     SkillOut,
 )
 from app.schemas.operations import (
+    CacheRefreshOut,
     CleanupExecuteIn,
     CleanupExecuteOut,
     CleanupPlanIn,
@@ -673,6 +674,21 @@ async def execute_cleanup(data: CleanupExecuteIn, admin: CurrentAdmin, db: DB) -
 @router.get("/system", response_model=SystemOut)
 async def system_status(db: DB) -> Any:
     return await system.report(db)
+
+
+@router.post("/system/cache/refresh", response_model=CacheRefreshOut)
+async def refresh_caches(admin: CurrentAdmin, db: DB) -> Any:
+    """Refresh every public cache (API Redis + site) after an out-of-band change."""
+    result = await system.refresh_caches()
+    await audit.record(
+        db,
+        "cache.refresh",
+        actor=admin.email,
+        target="all content",
+        ip=admin.ip,
+        detail={"redis": result.redis, "site": result.site},
+    )
+    return result
 
 
 @router.post("/media/organize", response_model=MediaOrganizeOut)

@@ -37,7 +37,10 @@ def _apply(row: Skill, data: SkillIn) -> None:
 
 
 async def _flush() -> None:
-    await flush_content(tags=["skills"], paths=["/", "/about"])
+    # Skills appear on the home page, the case studies, every page's JSON-LD
+    # (Person.knowsAbout) and /llms.txt. The "skills" tag reaches all of them;
+    # the paths are rebuilt right away.
+    await flush_content(tags=["skills"], paths=["/", "/llms.txt"])
 
 
 def write(row: Skill, data: SkillIn) -> None:

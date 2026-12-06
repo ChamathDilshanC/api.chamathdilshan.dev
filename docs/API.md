@@ -3,7 +3,7 @@
 @description Endpoints added or changed by the portfolio v2 work.
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-05
+@lastModified 2026-12-07
 -->
 
 # API changes
@@ -49,6 +49,17 @@ Preview routes need header `X-Preview-Token` and are never cached.
 | `GET /api/admin/media/inventory` | Account listing (public and protected files) with references, site and recovery totals |
 | `POST /api/admin/media/cleanup/plan` | Dry run |
 | `POST /api/admin/media/cleanup/execute` | Guarded deletion; see `CLOUDINARY.md` |
+
+## System and caches
+
+| Method and path | Does |
+|---|---|
+| `GET /api/admin/system` | Live checks. "Page revalidation" sends the site a no-op request with the shared secret: `ok`, or `error` naming HTTP 403 when `CACHE_REVALIDATE_SECRET` differs between the two projects |
+| `POST /api/admin/system/cache/refresh` | Drops every public entry in Redis (`content`, `projects`, `blog`, `skills`, `experience`) and revalidates the site, then audit-logs `cache.refresh`. For content changed outside the admin (scripts, restored backups, SQL). Returns `{redis, site}` as `ok`, `error` or `skipped`; a Preview deployment never touches production |
+
+Every admin create, update, delete and publish already flushes its own tags after the
+commit: Redis first, then the site's `/api/revalidate`. A refused or failed revalidation is
+logged and never fails the save.
 
 ## Drafts for projects, articles, experience and skills
 

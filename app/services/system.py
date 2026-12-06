@@ -2,11 +2,12 @@
 @file system.py
 @description Health of the services the site depends on. A check says "ok" only
 when it was exercised just now; a present-but-unused key is "unverified". Details
-never include credentials, addresses or raw error text.
+never include credentials, addresses or raw error text. Also the admin's
+"refresh caches" action, for content changed outside the admin.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-06
+@lastModified 2026-12-07
 """
 
 import logging
@@ -22,7 +23,8 @@ from app.core import cache
 from app.core.config import settings
 from app.core.db import utcnow
 from app.integrations import cloudinary
-from app.schemas.operations import CheckOut, SystemOut
+from app.schemas.operations import CacheRefreshOut, CheckOut, SystemOut
+from app.services import sections
 
 log = logging.getLogger(__name__)
 
@@ -100,24 +102,68 @@ async def _github() -> CheckOut:
     )
 
 
-def _revalidation() -> CheckOut:
+async def _revalidation() -> CheckOut:
+    """Exercises the secret: a no-op request the site answers 200 only when
+    its CACHE_REVALIDATE_SECRET matches this API's."""
     label = "Page revalidation"
-    if not settings.CACHE_REVALIDATE_SECRET:
+    outcome, status_code = await cache.probe_revalidation()
+    if outcome == "not_configured":
         return CheckOut(id="revalidation", label=label, status="not_configured")
-    last = cache.last_revalidation
-    if last is None:
+    if outcome == "skipped":
         return CheckOut(
             id="revalidation",
             label=label,
             status="unverified",
-            detail="No publish since this API instance started.",
+            detail="Preview deployments never revalidate the production site.",
         )
-    at, ok = last
+    if outcome == "ok":
+        last = cache.last_revalidation
+        since = (
+            f" Last publish {last[0]:%Y-%m-%d %H:%M} UTC {'succeeded' if last[1] else 'failed'}."
+            if last
+            else ""
+        )
+        return CheckOut(
+            id="revalidation",
+            label=label,
+            status="ok",
+            detail=f"The site accepted the secret.{since}",
+        )
+    if outcome == "rejected":
+        return CheckOut(
+            id="revalidation",
+            label=label,
+            status="error",
+            detail=(
+                f"The site refused the secret (HTTP {status_code}). CACHE_REVALIDATE_SECRET "
+                "must be identical on the API and the website projects."
+            ),
+        )
+    code = f" (HTTP {status_code})" if status_code else ""
     return CheckOut(
-        id="revalidation",
-        label=label,
-        status="ok" if ok else "error",
-        detail=f"Last attempt {at:%Y-%m-%d %H:%M} UTC.",
+        id="revalidation", label=label, status="error", detail=f"The site did not answer{code}."
+    )
+
+
+# Every cache tag the API and the site share (cache-tags.ts on the site). Each
+# public Redis entry is registered under at least one of them, and every site
+# page that reads the API fetches with them, so flushing these reaches all of it.
+ALL_CONTENT_TAGS = ["content", "projects", "blog", "skills", "experience"]
+
+
+async def refresh_caches() -> CacheRefreshOut:
+    """Drops every public cache entry in Redis and on the site, then lets
+    the site rebuild its main pages. For content changed outside the admin
+    (a script, a restored backup, SQL), which no save has invalidated.
+    Content itself is not touched."""
+    paths = [*sections.PUBLIC_PATHS, "/llms.txt"]
+    result = await cache.flush_content(tags=ALL_CONTENT_TAGS, paths=paths)
+    redis_on = cache.get_redis() is not None
+    return CacheRefreshOut(
+        refreshed_at=utcnow(),
+        tags=ALL_CONTENT_TAGS,
+        redis=("ok" if result.redis else "error") if redis_on else "skipped",
+        site="skipped" if result.site is None else ("ok" if result.site else "error"),
     )
 
 
@@ -129,7 +175,7 @@ async def report(db: AsyncSession) -> SystemOut:
         await _cache(),
         await _cloudinary(),
         await _github(),
-        _revalidation(),
+        await _revalidation(),
         _configured("gemini", "Gemini", settings.GEMINI_API_KEY),
         _configured("groq", "Groq", settings.GROQ_API_KEY),
         _configured("openrouter", "OpenRouter", settings.OPENROUTER_API_KEY),

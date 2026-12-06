@@ -139,9 +139,13 @@ class Settings(BaseSettings):
 
     @property
     def frontend_revalidation_url(self) -> str:
-        """Use the canonical public host for production cache invalidation."""
+        """Use the canonical public host for production cache invalidation.
+
+        Vercel serves the site on www and 308-redirects the bare domain
+        there, so posting to www saves a redirect on every publish.
+        """
         if self.is_production:
-            return "https://chamathdilshan.com"
+            return "https://www.chamathdilshan.com"
         return self.NEXT_APP_URL.rstrip("/")
 
     @property

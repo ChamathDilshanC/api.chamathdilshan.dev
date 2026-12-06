@@ -108,7 +108,9 @@ async def release_documents(
 
 
 async def _flush() -> None:
-    await flush_content(tags=["experience"], paths=["/about"])
+    # Experience shows on the home page (the old /about redirects there) and
+    # in every page's JSON-LD (Person.worksFor).
+    await flush_content(tags=["experience"], paths=["/"])
 
 
 async def list_admin(db: AsyncSession) -> list[ExperienceOut]:

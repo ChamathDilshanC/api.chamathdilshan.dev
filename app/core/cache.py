@@ -258,16 +258,20 @@ async def invalidate_tags(*tags: str) -> bool:
     return False
 
 
-async def revalidate_frontend(tags: list[str], paths: list[str]) -> None:
+async def revalidate_frontend(tags: list[str], paths: list[str]) -> bool | None:
     """Tell Next.js to drop its Data Cache and Full Route Cache entries.
 
     Never raises — a failed revalidation must not fail the admin request.
     A Preview deployment never revalidates: the site it would call is the
     production one. (CACHING.md §10.2)
+
+    Returns True when the site accepted the request, False when it refused
+    or could not be reached, and None when revalidation is not configured or
+    skipped (Preview).
     """
     global last_revalidation
     if not settings.CACHE_REVALIDATE_SECRET or settings.is_vercel_preview:
-        return
+        return None
     try:
         # The public host may redirect to its canonical www host before the
         # route runs. Follow that redirect so cache invalidation is not
@@ -287,14 +291,61 @@ async def revalidate_frontend(tags: list[str], paths: list[str]) -> None:
                 )
             response.raise_for_status()
         last_revalidation = (datetime.now(UTC), True)
+        return True
     except httpx.HTTPError:
         last_revalidation = (datetime.now(UTC), False)
         log.exception("frontend revalidation failed: tags=%s paths=%s", tags, paths)
+        return False
 
 
-async def flush_content(tags: list[str], paths: list[str]) -> None:
+ProbeStatus = Literal["ok", "rejected", "unreachable", "not_configured", "skipped"]
+
+
+async def probe_revalidation() -> tuple[ProbeStatus, int | None]:
+    """Checks that the site accepts this API's revalidation secret, without
+    revalidating anything: the request names no tags and no paths, which the
+    site's /api/revalidate answers as a no-op. A secret that differs between
+    the two Vercel projects shows up here as "rejected" (HTTP 403) instead of
+    only after the next publish leaves the site stale.
+
+    Returns the outcome and the HTTP status when one was received. Never
+    raises, and never sends anything from a Preview deployment.
+    """
+    if not settings.CACHE_REVALIDATE_SECRET:
+        return "not_configured", None
+    if settings.is_vercel_preview:
+        return "skipped", None
+    try:
+        async with httpx.AsyncClient(timeout=5.0, follow_redirects=True) as client:
+            response = await client.post(
+                f"{settings.frontend_revalidation_url}/api/revalidate",
+                headers={"x-revalidate-secret": settings.CACHE_REVALIDATE_SECRET},
+                json={"tags": [], "paths": []},
+            )
+    except httpx.HTTPError:
+        return "unreachable", None
+    if response.status_code == 200:
+        return "ok", 200
+    if response.status_code in (401, 403):
+        return "rejected", response.status_code
+    return "unreachable", response.status_code
+
+
+class FlushResult:
+    """What a flush achieved: `redis` False means the tag invalidation failed
+    (entries then expire on their TTL); `site` follows revalidate_frontend."""
+
+    __slots__ = ("redis", "site")
+
+    def __init__(self, redis: bool, site: bool | None) -> None:
+        self.redis = redis
+        self.site = site
+
+
+async def flush_content(tags: list[str], paths: list[str]) -> FlushResult:
     """The standard post-commit invalidation for an admin mutation. Redis is
     cleared first and awaited, so the site's rebuild that follows reads the
     database, never the old cached copy."""
-    await invalidate_tags(*tags)
-    await revalidate_frontend(tags, paths)
+    redis_ok = await invalidate_tags(*tags)
+    site_ok = await revalidate_frontend(tags, paths)
+    return FlushResult(redis=redis_ok, site=site_ok)

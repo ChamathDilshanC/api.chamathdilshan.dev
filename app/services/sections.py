@@ -22,7 +22,7 @@ SEED_FILE = SEED_DIR / "content.json"
 EDITORIAL_SEED_FILE = SEED_DIR / "v2.json"
 PUBLIC_PATHS = [
     "/", "/about", "/projects", "/blog", "/contact",
-    "/work", "/thoughts", "/privacy-policy", "/terms-of-use",
+    "/work", "/thoughts", "/privacy-policy", "/terms-of-use", "/llms.txt",
 ]
 # Published versions kept per section.
 MAX_REVISIONS = 30

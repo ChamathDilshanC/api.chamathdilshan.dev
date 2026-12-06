@@ -141,3 +141,14 @@ class CheckOut(CamelModel):
 class SystemOut(CamelModel):
     checked_at: datetime
     checks: list[CheckOut]
+
+
+class CacheRefreshOut(CamelModel):
+    """Outcome of an admin "refresh caches": `redis` is the API's cache,
+    `site` the website's (Next.js) cache. "skipped" means not configured
+    here, or a Preview deployment, which never touches production."""
+
+    refreshed_at: datetime
+    tags: list[str]
+    redis: Literal["ok", "error", "skipped"]
+    site: Literal["ok", "error", "skipped"]

@@ -14,7 +14,8 @@ THUMB = {"url": "https://res.cloudinary.com/demo/image/upload/v1/site/a.jpg", "a
 def test_production_revalidation_uses_canonical_host(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "APP_ENV", "production")
     monkeypatch.setattr(settings, "NEXT_APP_URL", "https://chamathdilshan.com")
-    assert settings.frontend_revalidation_url == "https://chamathdilshan.com"
+    # www is the host Vercel serves; the bare domain would add a 308 per publish.
+    assert settings.frontend_revalidation_url == "https://www.chamathdilshan.com"
 
 
 def project(**overrides: Any) -> dict[str, Any]:
