@@ -15,6 +15,7 @@ from app.integrations.github import GitHubError
 from app.media_specs import MEDIA_SPECS, MediaSpecOut, spec_out
 from app.models import (
     ContentDraft,
+    Credential,
     Experience,
     Media,
     Post,
@@ -29,6 +30,8 @@ from app.schemas.entities import (
     AuditOut,
     ContentDraftSummary,
     ContentState,
+    CredentialIn,
+    CredentialOut,
     ExperienceDocumentIn,
     ExperienceDocumentRegister,
     ExperienceDocumentSignature,
@@ -76,6 +79,7 @@ from app.security.preview import PreviewToken
 from app.services import (
     analytics,
     audit,
+    credentials,
     documents,
     experience,
     media,
@@ -108,6 +112,7 @@ SCHEMAS: dict[str, type[CamelModel]] = {
     "post": PostIn,
     "skill": SkillIn,
     "experience": ExperienceIn,
+    "credential": CredentialIn,
 }
 
 
@@ -138,6 +143,8 @@ async def overview(db: DB) -> dict[str, Any]:
         "media": await count(Media),
         "mediaBytes": int(await db.scalar(select(func.coalesce(func.sum(Media.bytes), 0))) or 0),
         "experience": await count(Experience),
+        "credentials": await count(Credential),
+        "credentialsPublished": await count(Credential, Credential.published.is_(True)),
         "drafts": await count(SectionDraft) + await count(ContentDraft),
         "mediaConfigured": settings.cloudinary_configured,
         "recent": [
@@ -161,7 +168,9 @@ async def audit_logs(db: DB, limit: Annotated[int, Query(ge=1, le=500)] = 100) -
 
 
 @router.get("/schemas/{name}")
-async def schema(name: Literal["project", "post", "skill", "experience"]) -> dict[str, Any]:
+async def schema(
+    name: Literal["project", "post", "skill", "experience", "credential"],
+) -> dict[str, Any]:
     """JSON Schema the admin renders its editors from."""
     result: dict[str, Any] = SCHEMAS[name].model_json_schema(by_alias=True)
     return result
@@ -542,6 +551,52 @@ async def reorder_skills(data: ReorderIn, admin: CurrentAdmin, db: DB) -> Any:
     result = await skills.reorder(db, data.ids)
     await audit.record(db, "skill.reorder", actor=admin.email, ip=admin.ip)
     return result
+
+
+# --- credentials -----------------------------------------------------------------
+
+
+@router.get("/credentials", response_model=list[CredentialOut])
+async def list_credentials(db: DB) -> Any:
+    return await credentials.list_admin(db)
+
+
+@router.get("/credentials/{credential_id}", response_model=CredentialOut)
+async def get_credential(credential_id: int, db: DB) -> Any:
+    return credentials.to_out(await credentials.get(db, credential_id))
+
+
+@router.post("/credentials", response_model=CredentialOut, status_code=status.HTTP_201_CREATED)
+async def create_credential(data: CredentialIn, admin: CurrentAdmin, db: DB) -> Any:
+    result = await credentials.create(db, data)
+    await versions.created(db, "credential", result.id, admin.email)
+    await audit.record(
+        db, "credential.create", actor=admin.email, target=result.title, ip=admin.ip
+    )
+    return result
+
+
+@router.put("/credentials/{credential_id}", response_model=CredentialOut)
+async def update_credential(
+    credential_id: int, data: CredentialIn, admin: CurrentAdmin, db: DB
+) -> Any:
+    result = await versions.save_live(
+        db,
+        "credential",
+        credential_id,
+        lambda: credentials.update(db, credential_id, data),
+        admin.email,
+    )
+    await audit.record(
+        db, "credential.update", actor=admin.email, target=result.title, ip=admin.ip
+    )
+    return result
+
+
+@router.delete("/credentials/{credential_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_credential(credential_id: int, admin: CurrentAdmin, db: DB) -> None:
+    title = await credentials.delete(db, credential_id)
+    await audit.record(db, "credential.delete", actor=admin.email, target=title, ip=admin.ip)
 
 
 # --- drafts and versions of collection items -----------------------------------

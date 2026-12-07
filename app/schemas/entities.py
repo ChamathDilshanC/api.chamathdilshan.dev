@@ -399,6 +399,85 @@ class ExperiencePublic(CamelModel):
     documents: list[ExperienceDocumentPublic] = []
 
 
+# --- credentials ----------------------------------------------------------------
+
+CredentialKind = Literal["certificate", "badge"]
+
+
+class CredentialIn(CamelModel):
+    """A certificate of completion or a digital badge, with where to verify it."""
+
+    kind: CredentialKind = Field(
+        default="certificate",
+        description=(
+            "Certificate: a course or exam certificate (LinkedIn Learning, Coursera). "
+            "Badge: a digital badge (AWS and others through Credly)."
+        ),
+    )
+    title: Annotated[str, Field(min_length=1, max_length=160)] = Field(
+        description="e.g. AWS Certified Cloud Practitioner"
+    )
+    issuer: Annotated[str, Field(min_length=1, max_length=120)] = Field(
+        description="Who issued it, e.g. Amazon Web Services or LinkedIn Learning."
+    )
+    issuer_logo: BrandIconUrl | None = Field(
+        default=None,
+        title="Issuer logo",
+        description="Shown beside the issuer. Search theSVG by name, or paste any image URL.",
+    )
+    image: ImageUrl | None = Field(
+        default=None,
+        description="The badge artwork or a picture of the certificate. Square images suit badges.",
+    )
+    issued_on: Month = Field(title="Issued", description="The month it was issued.")
+    expires_on: Month | None = Field(
+        default=None, title="Expires", description="Leave empty if it does not expire."
+    )
+    credential_id: Annotated[str, Field(max_length=120)] = Field(
+        default="", title="Credential ID", description="As printed on the certificate or badge."
+    )
+    credential_url: ExternalUrl | None = Field(
+        default=None,
+        title="Verification link",
+        description="The issuer's public page for it, e.g. a Credly or LinkedIn Learning link.",
+    )
+    skills: Annotated[
+        list[Annotated[str, Field(max_length=40)]],
+        Field(max_length=20, json_schema_extra=widget("tags")),
+    ] = []
+    description: Copy = ""
+    published: bool = Field(default=True, description="Show on /credentials.")
+
+    @field_validator("expires_on")
+    @classmethod
+    def _not_before_issue(cls, expires: str | None, info: ValidationInfo) -> str | None:
+        issued = info.data.get("issued_on")
+        if expires is not None and isinstance(issued, str) and expires < issued:
+            raise ValueError("must not be before the month it was issued")
+        return expires
+
+
+class CredentialOut(CredentialIn):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class CredentialPublic(CamelModel):
+    id: int
+    kind: str
+    title: str
+    issuer: str
+    issuer_logo: str | None
+    image: str | None
+    issued_on: str
+    expires_on: str | None
+    credential_id: str
+    credential_url: str | None
+    skills: list[str]
+    description: str
+
+
 class ExperienceDocumentSignature(CamelModel):
     cloud_name: str
     api_key: str

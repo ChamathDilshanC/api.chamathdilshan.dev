@@ -1,5 +1,5 @@
-"""Content tables: editable site sections, projects, journal posts, skills, work experience
-and media."""
+"""Content tables: editable site sections, projects, journal posts, skills, work experience,
+credentials and media."""
 
 from datetime import date, datetime
 from typing import Any
@@ -184,6 +184,38 @@ class Experience(Base):
     # file bytes are delivered through a validated, no-store API endpoint.
     documents: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
     published: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class Credential(Base):
+    """A certificate or digital badge shown on /credentials: a LinkedIn Learning
+    certificate of completion, an AWS badge issued through Credly, and so on.
+
+    Order is never stored. The page lists the newest issue first, so a new
+    credential lands in the right place without any reordering.
+    """
+
+    __tablename__ = "credentials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # certificate | badge
+    kind: Mapped[str] = mapped_column(String(20), default="certificate")
+    title: Mapped[str] = mapped_column(String(160))
+    issuer: Mapped[str] = mapped_column(String(120))
+    # A brand mark for the issuer (theSVG or any image URL).
+    issuer_logo: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # The badge artwork or a picture of the certificate.
+    image: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # "YYYY-MM"; sorts as text.
+    issued_on: Mapped[str] = mapped_column(String(7), index=True)
+    expires_on: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    credential_id: Mapped[str] = mapped_column(String(120), default="")
+    # The issuer's verification page (Credly, LinkedIn Learning, …).
+    credential_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    skills: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    description: Mapped[str] = mapped_column(Text, default="")
+    published: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 

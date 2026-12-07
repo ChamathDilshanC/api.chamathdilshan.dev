@@ -17,7 +17,7 @@ from app.core.http_cache import no_store
 from app.schemas.common import CamelModel
 from app.security.deps import DB, require_trusted_origin
 from app.security.rate_limit import chat_limit
-from app.services import experience, posts, projects, sections, skills
+from app.services import credentials, experience, posts, projects, sections, skills
 
 router = APIRouter()
 _provider_client: httpx.AsyncClient | None = None
@@ -137,8 +137,10 @@ def _editorial_context(
     post_list: list[dict[str, Any]],
     skill_list: list[dict[str, Any]],
     experience_list: list[dict[str, Any]],
+    credential_list: list[dict[str, Any]] | None = None,
 ) -> str:
-    """The same facts as `_compact_context`, read from the editorial (`v2.*`) sections."""
+    """The same facts as `_compact_context`, read from the editorial (`v2.*`) sections,
+    plus the certificates and badges only the editorial site shows."""
     stored = content.get("sections", {}) if isinstance(content, dict) else {}
     about = stored.get("v2.about", {})
     return _context(
@@ -175,20 +177,27 @@ def _editorial_context(
             "articles": [
                 _fields(p, ("slug", "title", "category", "date", "excerpt")) for p in post_list
             ],
+            "credentials": [
+                _fields(c, ("kind", "title", "issuer", "issuedOn", "expiresOn", "skills"))
+                for c in credential_list or []
+            ],
         }
     )
 
 
 async def _portfolio_context(db: Any, site: str = "classic") -> str:
-    build = _editorial_context if site == "editorial" else _compact_context
-
     async def load() -> str:
         content = await sections.public_content(db)
         project_list = await projects.public_list(db)
         post_list = await posts.public_list(db)
         skill_list = await skills.public_list(db)
         experience_list = await experience.public_list(db)
-        return build(content, project_list, post_list, skill_list, experience_list)
+        if site == "editorial":
+            credential_list = await credentials.public_list(db)
+            return _editorial_context(
+                content, project_list, post_list, skill_list, experience_list, credential_list
+            )
+        return _compact_context(content, project_list, post_list, skill_list, experience_list)
 
     # One composite cache hit avoids five Redis round trips on every question.
     return cast(
@@ -196,7 +205,7 @@ async def _portfolio_context(db: Any, site: str = "classic") -> str:
         await get_or_set(
             key("chat", f"portfolio-context-{site}"),
             300,
-            ["content", "projects", "blog", "skills", "experience"],
+            ["content", "projects", "blog", "skills", "experience", "credentials"],
             load,
         ),
     )

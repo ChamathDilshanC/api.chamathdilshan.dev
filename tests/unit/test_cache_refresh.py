@@ -9,7 +9,7 @@ outside the admin, without ever touching production from a Preview.
 
 @author ChamathDilshanC
 @created 2026-12-07
-@lastModified 2026-12-07
+@lastModified 2026-12-08
 """
 
 from typing import Any
@@ -214,7 +214,9 @@ def test_refresh_clears_every_public_entry_and_rebuilds_the_site(
     assert res.status_code == 200, res.text
     out = res.json()
     assert (out["redis"], out["site"]) == ("ok", "ok")
-    assert set(out["tags"]) == {"content", "projects", "blog", "skills", "experience"}
+    assert set(out["tags"]) == {
+        "content", "projects", "blog", "skills", "experience", "credentials"
+    }
 
     for path in ("/api/content", "/api/skills", "/api/projects", "/api/posts", "/api/experience"):
         assert signed_in.get(path).headers["x-cache"] == "MISS", path

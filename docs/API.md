@@ -3,7 +3,7 @@
 @description Endpoints added or changed by the portfolio v2 work.
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-07
+@lastModified 2026-12-08
 -->
 
 # API changes
@@ -35,6 +35,7 @@ serves the defaults from `app/seed/v2.json`. Labels cannot be saved empty.
 | `GET /api/preview/posts` | Articles including drafts |
 | `GET /api/preview/experience` | Experience with drafts applied |
 | `GET /api/preview/skills` | Skills with drafts applied |
+| `GET /api/preview/credentials` | Credentials with drafts applied, hidden ones included |
 
 Preview routes need header `X-Preview-Token` and are never cached.
 
@@ -55,7 +56,7 @@ Preview routes need header `X-Preview-Token` and are never cached.
 | Method and path | Does |
 |---|---|
 | `GET /api/admin/system` | Live checks. "Page revalidation" sends the site a no-op request with the shared secret: `ok`, or `error` naming HTTP 403 when `CACHE_REVALIDATE_SECRET` differs between the two projects |
-| `POST /api/admin/system/cache/refresh` | Drops every public entry in Redis (`content`, `projects`, `blog`, `skills`, `experience`) and revalidates the site, then audit-logs `cache.refresh`. For content changed outside the admin (scripts, restored backups, SQL). Returns `{redis, site}` as `ok`, `error` or `skipped`; a Preview deployment never touches production |
+| `POST /api/admin/system/cache/refresh` | Drops every public entry in Redis (`content`, `projects`, `blog`, `skills`, `experience`, `credentials`) and revalidates the site, then audit-logs `cache.refresh`. For content changed outside the admin (scripts, restored backups, SQL). Returns `{redis, site}` as `ok`, `error` or `skipped`; a Preview deployment never touches production |
 
 Skill names are unique ignoring case and surrounding whitespace: `POST`/`PUT /api/admin/skills`
 and publishing a skill draft answer 409 `A skill named "…" already exists.` A unique index on
@@ -65,9 +66,33 @@ Every admin create, update, delete and publish already flushes its own tags afte
 commit: Redis first, then the site's `/api/revalidate`. A refused or failed revalidation is
 logged and never fails the save.
 
-## Drafts for projects, articles, experience and skills
+## Credentials
 
-`{kind}` is `project`, `post`, `experience` or `skill`.
+Certificates (LinkedIn Learning, Coursera, …) and digital badges (AWS through Credly, …)
+for the site's `/credentials` page. Migration 0013 adds the `credentials` table.
+
+| Method and path | Does |
+|---|---|
+| `GET /api/credentials` | Published credentials, newest issue first (then newest added). Cached under `credentials` |
+| `GET /api/admin/credentials` | Every credential, hidden ones included, same order |
+| `GET /api/admin/credentials/{id}` | One credential |
+| `POST /api/admin/credentials` | Create; audit-logs `credential.create` |
+| `PUT /api/admin/credentials/{id}` | Save live (keeps history; carries changed fields into a waiting draft) |
+| `DELETE /api/admin/credentials/{id}` | Delete with its draft and history |
+| `GET /api/admin/schemas/credential` | Editor schema |
+
+`issuedOn` and `expiresOn` are `YYYY-MM`; `expiresOn` may not be before `issuedOn`. An
+expired credential stays listed: the site marks it, the owner decides when to hide it.
+`credentialUrl` must be an `http(s)` link and `image`/`issuerLogo` an `https` URL or a
+site path. Skills are trimmed and de-duplicated ignoring case. Every write flushes the
+`credentials` tag and the `/credentials` and `/llms.txt` pages. The page copy (heading,
+kicker, statement, search text) is the `v2.page.credentials` section; until it is saved
+the API serves its defaults from `app/seed/v2.json`. The editorial chat assistant's
+context lists published credentials.
+
+## Drafts for projects, articles, experience, skills and credentials
+
+`{kind}` is `project`, `post`, `experience`, `skill` or `credential`.
 
 | Method and path | Does |
 |---|---|
@@ -106,5 +131,5 @@ Media alt text and list order are not versioned.
 |---|---|
 | `GET /api/admin/system` | Health: `ok`, `error`, `unverified`, `not_configured` |
 | `GET /api/admin/analytics?start&end&compare` | Report for 1 to 366 days; `compare` adds `previous` totals and `previousSeries` |
-| `GET /api/admin/overview` | Adds `mediaBytes`, `experience`, `drafts` |
+| `GET /api/admin/overview` | Adds `mediaBytes`, `experience`, `credentials`, `credentialsPublished`, `drafts` |
 | `POST /api/analytics/collect` | Public event collector; always 204 once accepted |

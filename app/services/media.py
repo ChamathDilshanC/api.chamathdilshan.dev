@@ -5,7 +5,7 @@ validated against what Cloudinary detected, and protected while content uses the
 
 @author ChamathDilshanC
 @created 2026-09-07
-@lastModified 2026-12-06
+@lastModified 2026-12-08
 """
 
 import json
@@ -27,6 +27,7 @@ from app.media_specs import MB, MEDIA_SPECS, MediaFacts, MediaReport, MediaSpec,
 from app.models import (
     ContentDraft,
     ContentRevision,
+    Credential,
     Experience,
     Media,
     Post,
@@ -47,7 +48,12 @@ from app.schemas.entities import (
 from app.schemas.sections import SECTIONS
 from app.security.svg import MAX_SVG_BYTES, svg_problems
 from app.services.common import not_found
-from app.services.sections import PUBLIC_PATHS, default_section, publish_version
+from app.services.sections import (
+    ALL_CONTENT_TAGS,
+    PUBLIC_PATHS,
+    default_section,
+    publish_version,
+)
 
 log = logging.getLogger(__name__)
 
@@ -272,7 +278,7 @@ def _page(key: str) -> str:
 
 
 _FOLDERS = {"project": "projects", "post": "journal", "experience": "experience",
-            "skill": "skills"}
+            "skill": "skills", "credential": "credentials"}
 
 
 def _item_folder(kind: str, item_id: int) -> str:
@@ -345,6 +351,9 @@ async def references(db: AsyncSession) -> list[Reference]:
         # Protected documents count too: they are authenticated Cloudinary files.
         add(f"experience:{job.id}", job.company, f"experience/{job.id}",
             [job.logo, job.documents], page="/about")
+    for credential in await db.scalars(select(Credential)):
+        add(f"credential:{credential.id}", credential.title, f"credentials/{credential.id}",
+            [credential.image, credential.issuer_logo], page="/credentials")
     return found
 
 
@@ -444,6 +453,7 @@ async def _repoint(
         (Post, ("cover", "sections", "body")),
         (Skill, ("icon",)),
         (Experience, ("logo",)),
+        (Credential, ("image", "issuer_logo")),
     )
     for model, fields in targets:
         for row in await db.scalars(select(model)):
@@ -486,7 +496,7 @@ async def replace(
     await db.commit()
     if used:
         await flush_content(
-            tags=["content", "projects", "blog", "skills", "experience"], paths=PUBLIC_PATHS
+            tags=ALL_CONTENT_TAGS, paths=PUBLIC_PATHS
         )
     return MediaReplaceOut(replaced=used)
 
@@ -540,6 +550,6 @@ async def organize(db: AsyncSession) -> MediaOrganizeOut:
         # Published sections and items now carry new URLs: drop the cached copies
         # so the site never links to the files' old (renamed) addresses.
         await flush_content(
-            tags=["content", "projects", "blog", "skills", "experience"], paths=PUBLIC_PATHS
+            tags=ALL_CONTENT_TAGS, paths=PUBLIC_PATHS
         )
     return MediaOrganizeOut(moved=moved, skipped=skipped, shared=shared, failed=failed)

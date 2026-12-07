@@ -7,7 +7,7 @@ sections, which the current production site keeps using.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-06
+@lastModified 2026-12-08
 """
 
 from typing import Annotated, Any, Literal
@@ -728,6 +728,8 @@ EDITORIAL_SECTIONS: tuple[tuple[str, str, str, str, type[CamelModel]], ...] = (
      "Heading and search text for /work.", WorkCopy),
     ("v2.page.thoughts", "Thoughts page", "New site · Pages",
      "Heading, statement and search text for /thoughts.", ThoughtsCopy),
+    ("v2.page.credentials", "Credentials page", "New site · Pages",
+     "Heading, statement and search text for /credentials.", ThoughtsCopy),
     ("v2.page.contact", "Contact page", "New site · Pages",
      "Heading, statement and introduction on /contact.", ContactCopy),
     ("v2.legal.privacy", "Privacy policy", "New site · Legal",

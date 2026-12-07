@@ -7,7 +7,7 @@ never include credentials, addresses or raw error text. Also the admin's
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-07
+@lastModified 2026-12-08
 """
 
 import logging
@@ -145,10 +145,7 @@ async def _revalidation() -> CheckOut:
     )
 
 
-# Every cache tag the API and the site share (cache-tags.ts on the site). Each
-# public Redis entry is registered under at least one of them, and every site
-# page that reads the API fetches with them, so flushing these reaches all of it.
-ALL_CONTENT_TAGS = ["content", "projects", "blog", "skills", "experience"]
+ALL_CONTENT_TAGS = sections.ALL_CONTENT_TAGS
 
 
 async def refresh_caches() -> CacheRefreshOut:

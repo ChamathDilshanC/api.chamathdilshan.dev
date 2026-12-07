@@ -377,6 +377,18 @@
         "and shipping software."
       ]
     },
+    "v2.page.credentials": {
+      "meta": {
+        "title": "Credentials",
+        "description": "Certificates and digital badges earned by Chamath Dilshan: cloud, software engineering and AI, each with a link to verify it."
+      },
+      "heading": "Credentials",
+      "kicker": "Certificates & badges",
+      "statement": [
+        "Proof of the learning",
+        "behind the work."
+      ]
+    },
     "v2.page.contact": {
       "meta": {
         "title": "Contact",

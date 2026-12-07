@@ -1,7 +1,7 @@
 """
 @file versions.py
-@description Draft and publishing workflow for projects, articles, experience
-and skills. A draft is stored beside the live row, so visitors keep seeing the
+@description Draft and publishing workflow for projects, articles, experience,
+skills and credentials. A draft is stored beside the live row, so visitors keep seeing the
 published version until the owner publishes. Every published version is kept
 (up to a limit) and can be copied back into the draft.
 
@@ -10,7 +10,7 @@ never carries it.
 
 @author ChamathDilshanC
 @created 2026-12-04
-@lastModified 2026-12-04
+@lastModified 2026-12-08
 """
 
 from collections.abc import Awaitable, Callable
@@ -21,21 +21,22 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
-from app.models import ContentDraft, ContentRevision, Experience, Post, Project, Skill
+from app.models import ContentDraft, ContentRevision, Credential, Experience, Post, Project, Skill
 from app.schemas.common import CamelModel
 from app.schemas.entities import (
     ContentDraftSummary,
     ContentState,
+    CredentialIn,
     ExperienceIn,
     PostIn,
     ProjectIn,
     RevisionOut,
     SkillIn,
 )
-from app.services import experience, posts, projects, skills
+from app.services import credentials, experience, posts, projects, skills
 from app.services.common import conflict, dump, not_found
 
-KindName = Literal["project", "post", "experience", "skill"]
+KindName = Literal["project", "post", "experience", "skill", "credential"]
 
 # Published versions kept per item.
 MAX_REVISIONS = 30
@@ -60,6 +61,10 @@ async def _write_experience(_: AsyncSession, row: Any, data: Any) -> None:
     experience.write(row, data)
 
 
+async def _write_credential(_: AsyncSession, row: Any, data: Any) -> None:
+    credentials.write(row, data)
+
+
 async def _write_skill(db: AsyncSession, row: Any, data: Any) -> None:
     # Publishing a draft renames a skill too: same uniqueness rule as a save.
     await skills.ensure_unique_name(db, data.name, exclude_id=row.id)
@@ -82,6 +87,10 @@ async def _flush_skill(_: str, __: Any) -> None:
     await skills.flush()
 
 
+async def _flush_credential(_: str, __: Any) -> None:
+    await credentials.flush()
+
+
 KINDS: dict[str, Kind] = {
     "project": Kind(
         Project, ProjectIn, "Project", projects.to_out, projects.write, _flush_project,
@@ -97,6 +106,10 @@ KINDS: dict[str, Kind] = {
         _flush_experience, drafting={"published": False}, publishing={"published": True},
     ),
     "skill": Kind(Skill, SkillIn, "Skill", skills.to_out, _write_skill, _flush_skill),
+    "credential": Kind(
+        Credential, CredentialIn, "Credential", credentials.to_out, _write_credential,
+        _flush_credential, drafting={"published": False}, publishing={"published": True},
+    ),
 }
 
 
@@ -384,3 +397,18 @@ async def preview_skills(db: AsyncSession) -> list[dict[str, Any]]:
         else:
             shown.append(row)
     return skills.to_public_list(shown)
+
+
+async def preview_credentials(db: AsyncSession) -> list[dict[str, Any]]:
+    """Every credential with its draft applied, hidden ones included (as for
+    companies), so a new one can be previewed before it is published."""
+    drafts = await _drafts(db, "credential")
+    shown: list[Credential] = []
+    for row in await db.scalars(select(Credential)):
+        if row.id in drafts:
+            copy = Credential(id=row.id)
+            credentials.write(copy, _preview_data("credential", row, drafts[row.id]))
+            shown.append(copy)
+        else:
+            shown.append(row)
+    return credentials.to_public_list(shown)

@@ -11,7 +11,16 @@ from app.integrations.cloudinary import CloudinaryError
 from app.security import preview
 from app.security.deps import DB
 from app.security.rate_limit import document_limit
-from app.services import documents, experience, posts, projects, sections, skills, versions
+from app.services import (
+    credentials,
+    documents,
+    experience,
+    posts,
+    projects,
+    sections,
+    skills,
+    versions,
+)
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -80,6 +89,12 @@ async def preview_skills(response: Response, db: DB, token: PreviewPass = None) 
     return await versions.preview_skills(db)
 
 
+@router.get("/preview/credentials")
+async def preview_credentials(response: Response, db: DB, token: PreviewPass = None) -> Any:
+    await _require_preview(db, response, token)
+    return await versions.preview_credentials(db)
+
+
 @router.get("/projects")
 async def list_projects(request: Request, response: Response, db: DB) -> Any:
     payload = await projects.public_list(db)
@@ -118,6 +133,12 @@ async def list_skills(request: Request, response: Response, db: DB) -> Any:
 async def list_experience(request: Request, response: Response, db: DB) -> Any:
     """Companies with their roles, most recent first."""
     return _cached(request, response, await experience.public_list(db))
+
+
+@router.get("/credentials")
+async def list_credentials(request: Request, response: Response, db: DB) -> Any:
+    """Published certificates and badges, newest issue first."""
+    return _cached(request, response, await credentials.public_list(db))
 
 
 @router.get(

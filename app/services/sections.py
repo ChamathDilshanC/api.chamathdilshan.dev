@@ -22,8 +22,12 @@ SEED_FILE = SEED_DIR / "content.json"
 EDITORIAL_SEED_FILE = SEED_DIR / "v2.json"
 PUBLIC_PATHS = [
     "/", "/about", "/projects", "/blog", "/contact",
-    "/work", "/thoughts", "/privacy-policy", "/terms-of-use", "/llms.txt",
+    "/work", "/thoughts", "/credentials", "/privacy-policy", "/terms-of-use", "/llms.txt",
 ]
+# Every cache tag the API and the site share (cache-tags.ts on the site). Each
+# public Redis entry is registered under at least one of them, and every site
+# page that reads the API fetches with them, so flushing these reaches all of it.
+ALL_CONTENT_TAGS = ["content", "projects", "blog", "skills", "experience", "credentials"]
 # Published versions kept per section.
 MAX_REVISIONS = 30
 
