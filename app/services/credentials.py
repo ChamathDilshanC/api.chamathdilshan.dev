@@ -20,7 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import flush_content, get_or_set, key
 from app.models import Credential
-from app.schemas.entities import CredentialIn, CredentialOut, CredentialPublic
+from app.schemas.entities import (
+    CredentialIn,
+    CredentialIncludePublic,
+    CredentialOut,
+    CredentialPublic,
+)
 from app.services import history
 from app.services.common import dump, not_found
 
@@ -56,6 +61,7 @@ def to_out(row: Credential) -> CredentialOut:
             "credentialUrl": row.credential_url,
             "skills": row.skills or [],
             "description": row.description,
+            "includes": row.includes or [],
             "published": row.published,
             "createdAt": row.created_at,
             "updatedAt": row.updated_at,
@@ -76,6 +82,7 @@ def write(row: Credential, data: CredentialIn) -> None:
     row.credential_url = data.credential_url
     row.skills = _skills(data.skills)
     row.description = data.description
+    row.includes = [item.model_dump(mode="json") for item in data.includes]
     row.published = data.published
 
 
@@ -140,6 +147,7 @@ def to_public_list(rows: list[Credential]) -> list[dict[str, Any]]:
                 credential_url=r.credential_url,
                 skills=r.skills or [],
                 description=r.description,
+                includes=[CredentialIncludePublic.model_validate(i) for i in r.includes or []],
             )
         )
         for r in _order(rows)

@@ -215,6 +215,8 @@ class Credential(Base):
     credential_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     skills: Mapped[list[str]] = mapped_column(JSONType, default=list)
     description: Mapped[str] = mapped_column(Text, default="")
+    # Certificates earned on the way to this one (CredentialIncludeIn), in order.
+    includes: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
     published: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)

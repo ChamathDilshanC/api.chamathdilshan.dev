@@ -353,7 +353,7 @@ async def references(db: AsyncSession) -> list[Reference]:
             [job.logo, job.documents], page="/about")
     for credential in await db.scalars(select(Credential)):
         add(f"credential:{credential.id}", credential.title, f"credentials/{credential.id}",
-            [credential.image, credential.issuer_logo], page="/credentials")
+            [credential.image, credential.issuer_logo, credential.includes], page="/credentials")
     return found
 
 

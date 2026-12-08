@@ -404,6 +404,36 @@ class ExperiencePublic(CamelModel):
 CredentialKind = Literal["certificate", "badge"]
 
 
+class CredentialIncludeIn(CamelModel):
+    """A certificate earned on the way to a credential, e.g. one course of the
+    learning plan behind an AWS Knowledge badge. Shown as a list inside the
+    credential's card, never as a card of its own."""
+
+    title: Annotated[str, Field(min_length=1, max_length=160)] = Field(
+        description="e.g. Prompt Engineering with Amazon Q Developer"
+    )
+    completed_on: Month | None = Field(
+        default=None, title="Completed", description="The month it was completed."
+    )
+    image: ImageUrl | None = Field(
+        default=None,
+        title="Certificate",
+        description="A picture of the certificate (PNG or JPG). Visitors open it from the list.",
+    )
+    url: ExternalUrl | None = Field(
+        default=None,
+        title="Verification link",
+        description="The issuer's public page for it, if there is one.",
+    )
+
+
+class CredentialIncludePublic(CamelModel):
+    title: str
+    completed_on: str | None
+    image: str | None
+    url: str | None
+
+
 class CredentialIn(CamelModel):
     """A certificate of completion or a digital badge, with where to verify it."""
 
@@ -446,6 +476,17 @@ class CredentialIn(CamelModel):
         Field(max_length=20, json_schema_extra=widget("tags")),
     ] = []
     description: Copy = ""
+    includes: Annotated[
+        list[CredentialIncludeIn],
+        Field(
+            max_length=40,
+            title="Included certificates",
+            description=(
+                "Certificates earned on the way to this one, such as the courses of a "
+                "badge's learning plan. Listed inside its card, in this order."
+            ),
+        ),
+    ] = []
     published: bool = Field(default=True, description="Show on /credentials.")
 
     @field_validator("expires_on")
@@ -476,6 +517,7 @@ class CredentialPublic(CamelModel):
     credential_url: str | None
     skills: list[str]
     description: str
+    includes: list[CredentialIncludePublic] = []
 
 
 class ExperienceDocumentSignature(CamelModel):

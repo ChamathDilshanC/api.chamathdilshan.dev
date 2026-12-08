@@ -2,8 +2,8 @@
 @file test_credentials.py
 @description Certificates and digital badges: owner-only CRUD, validation of
 dates and links, the public list (published only, newest issue first, no
-admin fields), drafts and publishing, owner preview, media usage tracking and
-the default page copy for /credentials.
+admin fields), drafts and publishing, owner preview, media usage tracking, the certificates
+included in a credential and the default page copy for /credentials.
 
 @author ChamathDilshanC
 @created 2026-12-08
@@ -117,7 +117,7 @@ def test_public_list_shows_published_newest_first_without_admin_fields(
     assert [c["title"] for c in listed] == ["Same month, added later", "Newest", "Older"]
     assert set(listed[0]) == {
         "id", "kind", "title", "issuer", "issuerLogo", "image", "issuedOn", "expiresOn",
-        "credentialId", "credentialUrl", "skills", "description",
+        "credentialId", "credentialUrl", "skills", "description", "includes",
     }
     # The admin list keeps hidden ones, in the same order.
     admin = signed_in.get(f"{ADMIN}/credentials").json()
@@ -181,6 +181,77 @@ def test_badge_images_count_as_used_media(signed_in: TestClient) -> None:
         async with get_sessionmaker()() as db:
             refs = await media.references(db)
             return [u.where for u in media.matching(refs, "site/aws-ccp-badge")]
+
+    assert f"credential:{made['id']}" in asyncio.run(usages())
+
+
+CERT = "https://res.cloudinary.com/demo/image/upload/v1/site/q-developer-cli-certificate.png"
+
+
+def included(**overrides: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "title": "Amazon Q Developer: Command Line Interface (CLI)",
+        "completedOn": "2026-12",
+        "image": CERT,
+        "url": None,
+    }
+    body.update(overrides)
+    return body
+
+
+def test_a_badge_lists_its_included_certificates_in_order(signed_in: TestClient) -> None:
+    items = [included(), included(title="Setup Amazon Q Developer", image=None, completedOn=None)]
+    made = create(signed_in, "credentials", credential(includes=items))
+    assert [i["title"] for i in made["includes"]] == [
+        "Amazon Q Developer: Command Line Interface (CLI)",
+        "Setup Amazon Q Developer",
+    ]
+    assert public(signed_in)[0]["includes"] == [
+        {"title": "Amazon Q Developer: Command Line Interface (CLI)", "completedOn": "2026-12",
+         "image": CERT, "url": None},
+        {"title": "Setup Amazon Q Developer", "completedOn": None, "image": None, "url": None},
+    ]
+
+
+def test_a_credential_without_included_certificates_lists_none(signed_in: TestClient) -> None:
+    body = {"title": "Learning Docker", "issuer": "LinkedIn Learning", "issuedOn": "2025-08"}
+    assert create(signed_in, "credentials", body)["includes"] == []
+    assert public(signed_in)[0]["includes"] == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("title", ""),
+        ("completedOn", "2026-13"),
+        ("image", "data:image/png;base64,AAAA"),
+        ("url", "javascript:alert(1)"),
+        ("unknown", "x"),
+    ],
+)
+def test_invalid_included_certificates_are_refused(
+    signed_in: TestClient, field: str, value: str
+) -> None:
+    body = credential(includes=[included(**{field: value})])
+    assert signed_in.post(f"{ADMIN}/credentials", json=body).status_code == 422
+
+
+def test_included_certificates_draft_and_publish(signed_in: TestClient) -> None:
+    made = create(signed_in, "credentials", credential())
+    draft(signed_in, "credential", made["id"], credential(includes=[included()]))
+    assert public(signed_in)[0]["includes"] == []
+    assert len(preview(signed_in, "credentials")[0]["includes"]) == 1
+    publish(signed_in, "credential", made["id"])
+    assert len(public(signed_in)[0]["includes"]) == 1
+
+
+def test_included_certificate_images_count_as_used_media(signed_in: TestClient) -> None:
+    made = create(signed_in, "credentials", credential(includes=[included()]))
+
+    async def usages() -> list[str]:
+        async with get_sessionmaker()() as db:
+            refs = await media.references(db)
+            return [u.where for u in media.matching(refs, "site/q-developer-cli-certificate")]
 
     assert f"credential:{made['id']}" in asyncio.run(usages())
 
